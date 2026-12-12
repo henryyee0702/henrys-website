@@ -1,6 +1,6 @@
 @font-face {
   font-family: 'Atlas Name';
-  src: url('../assets/about/noto-serif-tc-name.woff2') format('woff2');
+  src: url('../assets/about/noto-serif-tc-name.woff2?no-inline') format('woff2');
   font-display: swap;
   font-weight: 700;
 }

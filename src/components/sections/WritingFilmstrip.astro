@@ -1,0 +1,90 @@
+---
+import { formatDateShort, type WritingEntry } from '@/lib/content';
+interface Props { entries: WritingEntry[] }
+const { entries } = Astro.props;
+const illustrated = entries.filter(entry => entry.data.coverImage);
+const padded = (n: number) => String(n).padStart(2,'0');
+function versions(url: string) {
+  if (!url.startsWith('https://res.cloudinary.com/') || !url.includes('/f_auto,q_auto/')) return undefined;
+  return [480,960,1440].map(w => url.replace('/f_auto,q_auto/',`/f_auto,q_auto:best,c_limit,w_${w}/`) + ` ${w}w`).join(',');
+}
+---
+{illustrated.length > 0 && (
+  <section class="contact-sheet" data-filmstrip aria-label="以封面選讀文章 · Browse stories by cover">
+    <div class="contact-rail" data-rail tabindex="0" role="region" aria-label="左右滑動或使用方向鍵翻看底片 · Swipe or use the arrow keys">
+      {illustrated.map((post,index) => (
+        <a class="contact-frame" href={`/writing/${post.id}/`} data-current={index === 0 ? '' : undefined}
+          style={`--story-photo:story-${post.id}`}>
+          <span class="film-gate">
+            <span class="film-image">
+              <img src={post.data.coverImage} srcset={versions(post.data.coverImage!)} sizes="(max-width: 760px) 80vw, (max-width: 1150px) 52vw, 650px"
+                loading={index === 0 ? 'eager' : 'lazy'} decoding="async" alt="" width="960" height="640" />
+            </span>
+          </span>
+          <span class="frame-caption"><strong>{post.data.title}</strong><time datetime={post.data.publishDate.toISOString().slice(0,10)}>{formatDateShort(post.data.publishDate)}</time></span>
+        </a>
+      ))}
+    </div>
+    <div class="film-controls" hidden data-controls>
+      <button type="button" data-prev aria-label="上一格 · Previous frame">←</button>
+      <output aria-live="polite" aria-atomic="true"><span data-count>01</span> / {padded(illustrated.length)}</output>
+      <button type="button" data-next-frame aria-label="下一格 · Next frame">→</button>
+    </div>
+  </section>
+)}
+<script>
+  const strip = document.querySelector<HTMLElement>('[data-filmstrip]');
+  if (strip) {
+    const rail = strip.querySelector<HTMLElement>('[data-rail]')!;
+    const frames = Array.from(rail.querySelectorAll<HTMLAnchorElement>('.contact-frame'));
+    const prev = strip.querySelector<HTMLButtonElement>('[data-prev]')!;
+    const next = strip.querySelector<HTMLButtonElement>('[data-next-frame]')!;
+    const count = strip.querySelector<HTMLElement>('[data-count]')!;
+    const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+    let current = -1;
+    let frame = 0;
+    function update() {
+      frame = 0;
+      const middle = rail.scrollLeft + rail.clientWidth / 2;
+      let nearest = 0;
+      frames.forEach((card,i) => {
+        if (Math.abs(card.offsetLeft + card.offsetWidth / 2 - middle) < Math.abs(frames[nearest].offsetLeft + frames[nearest].offsetWidth / 2 - middle)) nearest = i;
+      });
+      if (nearest === current) return;
+      frames[current]?.removeAttribute('data-current');
+      current = nearest;
+      frames[current].setAttribute('data-current','');
+      count.textContent = String(current + 1).padStart(2,'0');
+      prev.setAttribute('aria-disabled',String(current === 0));
+      next.setAttribute('aria-disabled',String(current === frames.length - 1));
+    }
+    function go(index: number) {
+      const card = frames[Math.max(0,Math.min(index,frames.length-1))];
+      rail.scrollTo({left:card.offsetLeft - (rail.clientWidth - card.offsetWidth)/2, behavior:reduced.matches ? 'instant' : 'smooth'});
+    }
+    rail.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(update); }, {passive:true});
+    rail.addEventListener('keydown', e => {
+      const destinations: Record<string,number> = { ArrowLeft:current-1, ArrowRight:current+1, Home:0, End:frames.length-1 };
+      if (!(e.key in destinations)) return;
+      e.preventDefault();
+      const index = Math.max(0,Math.min(destinations[e.key],frames.length-1));
+      if (e.target !== rail) frames[index].focus({preventScroll:true});
+      go(index);
+    });
+    prev.addEventListener('click',() => go(current-1));
+    next.addEventListener('click',() => go(current+1));
+    rail.addEventListener('click',event => {
+      const card = (event.target as Element).closest<HTMLAnchorElement>('.contact-frame');
+      if (card) {
+        frames[current]?.removeAttribute('data-current');
+        current = frames.indexOf(card);
+        card.setAttribute('data-current','');
+      }
+    });
+    strip.querySelector<HTMLElement>('[data-controls]')!.hidden = frames.length < 2;
+    strip.dataset.enhanced = '';
+    new ResizeObserver(update).observe(rail);
+    window.addEventListener('pageshow',update);
+    update();
+  }
+</script>

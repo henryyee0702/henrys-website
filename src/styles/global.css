@@ -49,3 +49,12 @@
     /* Used for custom cursor interactions if needed */
   }
 }
+
+.site-navigation a[aria-current] { position:relative; }
+.site-navigation a[aria-current] > span { color:#ead2a7; }
+.site-route-light {
+  position:absolute; left:50%; bottom:-2px; width:1.3rem; height:2px;
+  transform:translateX(-50%); border-radius:2px; pointer-events:none;
+  background:linear-gradient(90deg,#977f5280,#ffe1a7,#977f5280);
+}
+.site-navigation > a:first-child .site-route-light { left:0; bottom:-5px; transform:none; }

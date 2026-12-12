@@ -133,6 +133,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   function toggleTour() {
     if (lost || reduced.matches) return;
     if (playback === 'playing') { pauseTour(); return; }
+    key.position.set(-3.7,4.5,3.1);
     if (!tour) {
       cut = undefined;
       tour = {legs:composeTour(view,places),elapsed:0,activeLeg:-1,cued:-1};
@@ -228,6 +229,12 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
     stage.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
+    if (e.pointerType === 'mouse' && e.isPrimary && playback !== 'playing' && !reduced.matches) {
+      const box = stage.getBoundingClientRect();
+      const u = (e.clientX - box.left) / width - .5, v = (e.clientY - box.top) / viewHeight - .5;
+      key.position.set(-3.7 + u * 2.2, 4.5 - v * 1.5, 3.1);
+      requestDraw();
+    }
     if (pointer?.id !== e.pointerId) return;
     view.lon -= (e.clientX - pointer.x) * 130 / Math.min(width,viewHeight);
     view.lat = THREE.MathUtils.clamp(view.lat + (e.clientY - pointer.y) * 95 / Math.min(width,viewHeight), -82,82);
@@ -237,6 +244,10 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
     if (pointer?.id !== e.pointerId) return;
     pointer = undefined;
     if (stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId);
+  }
+  function leave() {
+    if (playback === 'playing' || reduced.matches) return;
+    key.position.set(-3.7,4.5,3.1); requestDraw();
   }
   function keydown(e: KeyboardEvent) {
     if (e.target !== stage || !e.key.startsWith('Arrow')) return;
@@ -252,6 +263,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   const intersection = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) requestDraw(); else pauseTour(); });
   intersection.observe(stage);
   stage.addEventListener('pointerdown',down); stage.addEventListener('pointermove',move);
+  stage.addEventListener('pointerleave',leave);
   stage.addEventListener('pointerup',end); stage.addEventListener('pointercancel',end);
   stage.addEventListener('lostpointercapture',end); stage.addEventListener('keydown',keydown);
   document.addEventListener('visibilitychange',onVisibility);
@@ -260,6 +272,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   return { focus, toggleTour, pauseTour, dispose() {
     disposed = true; cancelAnimationFrame(frame); observer.disconnect(); intersection.disconnect();
     stage.removeEventListener('pointerdown',down);stage.removeEventListener('pointermove',move);
+    stage.removeEventListener('pointerleave',leave);
     stage.removeEventListener('pointerup',end);stage.removeEventListener('pointercancel',end);stage.removeEventListener('keydown',keydown);
     stage.removeEventListener('lostpointercapture',end);document.removeEventListener('visibilitychange',onVisibility);
     canvas.removeEventListener('webglcontextlost',onLoss);canvas.removeEventListener('webglcontextrestored',onRestore);

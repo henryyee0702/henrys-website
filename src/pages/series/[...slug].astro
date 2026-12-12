@@ -28,7 +28,7 @@ const myStorySeriesItems = toStoryFeedItems(seriesPosts, formatDateShort);
 ---
 
 <BaseLayout title={entry.data.title} description={entry.data.description} ogImage={entry.data.ogImage ?? entry.data.coverImage}>
-  <Navigation client:idle />
+  <Navigation client:idle pathname={Astro.url.pathname} />
 
   <main class={mainClass}>
     <!-- ── Series Header ── -->

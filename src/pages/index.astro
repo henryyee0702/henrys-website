@@ -15,7 +15,7 @@ import { FulbrightGalaxy } from '@/components/sections/FulbrightGalaxy';
   <link slot="head" rel="preload" as="image" href={HOMEPAGE_SHOWREEL_POSTER_SRC} />
   <CustomCursor client:media="(pointer: fine) and (hover: hover) and (min-width: 1024px)" />
   <NoiseOverlay />
-  <Navigation client:idle />
+  <Navigation client:idle pathname={Astro.url.pathname} />
 
   <main>
     <HomepageShowreel />

@@ -11,7 +11,7 @@ import '@/styles/about.css';
 const next = atlasItinerary;
 ---
 <BaseLayout title="關於曾品翰 · Atlas" description="曾品翰的互動世界地圖。從台灣到馬里蘭、聖地牙哥與上海，走訪積體電路研究和影像創作的四個現場。">
-  <Navigation client:idle />
+  <Navigation client:idle pathname={Astro.url.pathname} />
   <CustomCursor client:media="(pointer: fine) and (hover: hover) and (min-width: 1024px)" />
   <main class="atlas" data-atlas>
     <section id="atlas-overview" class="atlas-gallery" aria-label="互動世界地圖 · Interactive world atlas">

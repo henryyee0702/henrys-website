@@ -13,6 +13,7 @@ export const HonorArtifactPreview: React.FC<{ artifact: HonorArtifactConfig }> =
   const [scene, setScene] = useState<HonorScene | null>(null);
   const [contextAvailable, setContextAvailable] = useState(true);
   const [closed, setClosed] = useState(false);
+  const [raking, setRaking] = useState(false);
   const [result, setResult] = useState<{ scene: HonorScene; artifact: HonorArtifactConfig; loaded: boolean } | null>(null);
 
   useEffect(() => {
@@ -39,6 +40,8 @@ export const HonorArtifactPreview: React.FC<{ artifact: HonorArtifactConfig }> =
   useEffect(() => {
     if (!scene || !canRender) return;
     setClosed(false);
+    setRaking(false);
+    scene.setRakingLight(false);
     let cancelled = false;
     void scene.show(artifact).then(() => {
       if (!cancelled) setResult({ scene, artifact, loaded: true });
@@ -84,6 +87,13 @@ export const HonorArtifactPreview: React.FC<{ artifact: HonorArtifactConfig }> =
       >
         <ZoomIn size={18} aria-hidden="true" />
       </a>
+
+      {ready && (
+        <button type="button" aria-pressed={raking} className="honor-light"
+          onClick={() => { scene?.setRakingLight(!raking); setRaking(!raking); }}>
+          <i aria-hidden="true" /> 側光 <span lang="en">Raking light</span>
+        </button>
+      )}
 
       {artifact.recipe === 'shanghai-finalist' && (ready ? (
         <button type="button" aria-pressed={closed}

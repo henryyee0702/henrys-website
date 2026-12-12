@@ -9,7 +9,7 @@ const posts = await getSeriesPosts('behind-the-work', 'newest');
 ---
 
 <BaseLayout title="在作品背後">
-  <Navigation client:idle />
+  <Navigation client:idle pathname={Astro.url.pathname} />
 
   <main class="w-full">
 

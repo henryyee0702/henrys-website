@@ -67,6 +67,8 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   let elapsed = 0;
   let hinge = .13;
   let hingeTarget = .13;
+  let raking = false;
+  let lightMix = 0;
 
   function textureFor(url: string) {
     const cached = textures.get(url);
@@ -153,8 +155,13 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
     micro.rotation.y += (offset.x * 0.15 - micro.rotation.y) * ease;
     const wave = Math.sin(elapsed * 1.5);
     micro.position.y = wave * (active.floatingAmplitude ?? 0.05);
-    foil.position.x += (wave * 1.5 + offset.x * 3 - foil.position.x) * lightEase;
-    foil.position.y += (Math.cos(elapsed) + offset.y * 3 - foil.position.y) * lightEase;
+    lightMix = THREE.MathUtils.lerp(lightMix, raking ? 1 : 0, lightEase);
+    main.position.set(3 - 7.6 * lightMix, 2 - 1.35 * lightMix, 4 - 2.1 * lightMix);
+    hemi.intensity = .6 - .12 * lightMix;
+    warm.intensity = .4 + .36 * lightMix;
+    foil.position.x += (wave * 1.5 + offset.x * 3 - 2.7 * lightMix - foil.position.x) * lightEase;
+    foil.position.y += (Math.cos(elapsed) + offset.y * 3 + .45 * lightMix - foil.position.y) * lightEase;
+    foil.position.z = 3.5 - 1.8 * lightMix;
     renderer.render(scene, camera);
     if (idle.idle) {
       timer = window.setTimeout(scheduleFrame, 25);
@@ -237,6 +244,7 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   mount.addEventListener('keydown', keyDown);
 
   return {
+    setRakingLight(enabled: boolean) { raking = enabled; wake(); },
     setClosed(closed: boolean) {
       if (active?.recipe !== 'shanghai-finalist') return;
       hingeTarget = closed ? 1.52 : .13;

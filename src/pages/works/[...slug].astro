@@ -49,7 +49,7 @@ const { Content } = await render(entry);
       />
     </>
   )}
-  <Navigation client:idle />
+  <Navigation client:idle pathname={Astro.url.pathname} />
 
   {isMeltingTime ? (
     <main class="work-exhibit">

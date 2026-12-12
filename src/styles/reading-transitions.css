@@ -1,0 +1,8 @@
+@media (prefers-reduced-motion:no-preference) {
+  @view-transition { navigation:auto; }
+  .site-route-light { view-transition-name:current-section; }
+  .story-cover { view-transition-name:var(--story-photo); }
+  ::view-transition-group(*) { animation-duration:300ms; animation-timing-function:cubic-bezier(.2,.72,.3,1); }
+  ::view-transition-old(root),::view-transition-new(root) { animation-duration:140ms; }
+  ::view-transition { pointer-events:none; }
+}
