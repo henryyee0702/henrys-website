@@ -1,15 +1,42 @@
 import * as THREE from 'three';
 
 export function cityFinishes() {
-  const elevation = { value: 2 };
+  const descent = { value: 1 };
+  // The camera pass, shadow pass and mirrored pass share the same slots.
+  // Only the instance translation changes. Windows and normals keep their
+  // proportions even when just the lantern of a tower clears the ground.
+  const lift = `
+    attribute vec3 rise;
+    uniform float descent;
+    float remaining() {
+      return rise.x * (1. - smoothstep(rise.y, rise.z, descent));
+    }
+  `;
+  function rising(source: string) {
+    const project = THREE.ShaderChunk.project_vertex.replace('instanceMatrix', 'raised');
+    const world = THREE.ShaderChunk.worldpos_vertex.replace('instanceMatrix', 'raised');
+    return lift + source.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      mat4 raised = instanceMatrix;
+      raised[3].y -= remaining();
+    `).replace('#include <project_vertex>', project).replace('#include <worldpos_vertex>', world);
+  }
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depth.onBeforeCompile = shader => {
+    shader.uniforms.descent = descent;
+    shader.vertexShader = rising(shader.vertexShader);
+  };
   const resolution = { value: 1 };
   const pulse = { value: 0 };
+  const foundation = { value: 1 };
   const metal = new THREE.MeshStandardMaterial();
   metal.onBeforeCompile = shader => {
-    shader.uniforms.elevation = elevation;
+    shader.uniforms.descent = descent;
     shader.uniforms.pulse = pulse;
+    shader.uniforms.foundation = foundation;
     const attributes = `
       varying vec3 vSite;
+      varying float vDrop;
       varying vec4 vFinish;
       varying vec2 vCells, vPanel;
     `;
@@ -20,15 +47,17 @@ export function cityFinishes() {
       ${attributes}
     `).replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      vSite = (instanceMatrix * vec4(position, 1.)).xyz;
+      vSite = (raised * vec4(position, 1.)).xyz;
+      vDrop = remaining();
       vFinish = finish;
       vCells = panes * step(abs(normal.y), .8);
       vPanel = uv;
     `);
+    shader.vertexShader = rising(shader.vertexShader);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
       #include <common>
       ${attributes}
-      uniform float elevation, pulse;
+      uniform float pulse, foundation;
       float noiseAt(vec2 p) {
         vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
         p3 += dot(p3, p3.yzx + 33.33);
@@ -36,11 +65,15 @@ export function cityFinishes() {
       }
     `).replace('#include <color_fragment>', `
       #include <color_fragment>
-      // The brass line travels along the leading edge as each storey emerges.
-      float top = elevation - .055 * (vSite.x + vSite.z * .47);
-      if (vSite.y > top) discard;
-      float edge = smoothstep(top - .032, top, vSite.y);
-      totalEmissiveRadiance += vec3(1., .51, .12) * edge * 1.55 + diffuseColor.rgb * vFinish.z;
+      // Let the brass perimeter reveal the map from the rim inward.
+      // Hidden foundations must not be visible to the reflected camera.
+      float radius = length(vSite.xz);
+      if (vDrop > 0. && vSite.y < .003) discard;
+      float edge = radius + foundation - 1.;
+      if (edge < 0.) discard;
+      float trim = (1. - smoothstep(0., .031, edge)) * (1. - smoothstep(.78, 1., foundation));
+      float base = (1. - smoothstep(.003, .034, vSite.y)) * smoothstep(.0, .08, vDrop);
+      totalEmissiveRadiance += vec3(1., .51, .12) * (.69 * trim + base * .42) + diffuseColor.rgb * vFinish.z;
       if (vFinish.y > .58 && vSite.y > .002 && vSite.y < .021) {
         float wave = length(vSite.xz) - pulse;
         totalEmissiveRadiance += vec3(1., .55, .12) * exp(-wave * wave * 1100.);
@@ -84,14 +117,17 @@ export function cityFinishes() {
   };
   const glow = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { elevation, resolution },
+    uniforms: { descent, resolution },
     vertexShader: `
-      uniform float elevation, resolution;
+      ${lift}
+      uniform float resolution;
       attribute float radius;
       varying float activeLight;
       void main() {
-        activeLight = smoothstep(position.y, position.y + .045, elevation);
-        vec4 eye = modelViewMatrix * vec4(position, 1.);
+        vec3 lamp = position;
+        lamp.y -= remaining();
+        activeLight = smoothstep(.001, .003, lamp.y);
+        vec4 eye = modelViewMatrix * vec4(lamp, 1.);
         gl_Position = projectionMatrix * eye;
         gl_PointSize = clamp(radius * 10. * projectionMatrix[1][1] * resolution / -eye.z, 1., 124.);
       }
@@ -105,15 +141,15 @@ export function cityFinishes() {
       }
     `,
   });
-  return { metal, glow, elevation, resolution, pulse };
+  return { metal, glow, depth, descent, resolution, pulse, foundation };
 }
 
-export function reflectionSurface() {
+export function reflectionSurface(foundation: THREE.IUniform<number>) {
   const buffer = new THREE.WebGLRenderTarget(640, 640, { depthBuffer: true, generateMipmaps: false });
   const view = new THREE.Matrix4();
   const time = { value: 0 };
   const material = new THREE.ShaderMaterial({
-    uniforms: { reflection: { value: buffer.texture }, reflectedView: { value: view }, time },
+    uniforms: { reflection: { value: buffer.texture }, reflectedView: { value: view }, time, foundation },
     vertexShader: `
       uniform mat4 reflectedView;
       varying vec4 projected;
@@ -126,11 +162,11 @@ export function reflectionSurface() {
     `,
     fragmentShader: `
       uniform sampler2D reflection;
-      uniform float time;
+      uniform float time, foundation;
       varying vec4 projected;
       varying vec2 p;
       void main() {
-        if (p.y < .224) discard;
+        if (p.y < .224 || length(p) + foundation < 1.) discard;
         vec2 uv = projected.xy / projected.w * .5 + .5;
         float ripple = sin(p.y * 177. + 1.4 * sin(p.x * 22. + time) + time);
         ripple += .55 * sin(p.y * 461. + p.x * 17. + time * 1.7);

@@ -42,10 +42,12 @@ function archWindow(m: Model, at: Point, w: number, h: number, angle = 0) {
 }
 
 export function maryland(m: Model) {
+  m.lift(.65, .395, .78);
   // Brick nave and genuinely recessed portico, looking up the approach.
   m.box([0, .038, -.169], [.754, .075, 1.035], stone);
   m.box([0, .248, -.22], [.666, .373, .819], brick);
   for (const s of [-1, 1]) {
+    m.lift(.65, .395, .78);
     for (let i = 0; i < 5; i++) archWindow(m, [s * .335, .257, -.55 + i * .163], .054, .176, s * Math.PI / 2);
     for (const y of [.097, .403, .435]) m.box([s * .337, y, -.22], [.024, .012, .83], IVORY);
     m.box([s * .176, .513, -.17], [.405, .024, .989], copper, [0, 0, -s * .43]);
@@ -53,6 +55,7 @@ export function maryland(m: Model) {
     for (let j = -5; j <= 5; j++) {
       m.beam([0, .61, -.17 + .093 * j], [s * .363, .446, -.17 + .093 * j], .004, SILVER);
     }
+    m.lift(.39, .365, .67);
     m.box([s * .517, .008, -.069], [.271, .018, .995], [0x364d3a, .89, .04]);
     m.box([s * .449, .008, .535], [.31, .018, .193], [0x475535, .89, .04]);
     m.box([s * .389, .019, -.073], [.037, .009, .99], stone);
@@ -65,6 +68,7 @@ export function maryland(m: Model) {
     for (let i = 0; i < 4; i++) tree(m, s * (.517 + m.random() * .135), -.431 + i * .265, .215 + .14 * m.random(), true);
     for (let i = 0; i < 8; i++) m.leaves([s * (.425 + i * .036), .045, .427], [.049, .063, .046], copper);
   }
+  m.lift(.65, .395, .78);
   m.box([0, .609, -.17], [.022, .019, 1.005], SILVER);
   for (const z of [.314, -.65]) {
     m.custom('pediment', () => {
@@ -101,6 +105,7 @@ export function maryland(m: Model) {
     m.beam([s * .285, .04, .704], [s * .285, .114, .346], .004, BRASS);
     tree(m, s * .419, .62, .196, true);
   }
+  m.lift(1.405, .506, .933);
   const z = .017;
   m.box([0, .579, z], [.226, .222, .226], brick);
   for (const [y, w, h] of [[.678, .246, .032], [.756, .189, .131], [.816, .2, .017], [.935, .164, .02]]) {
@@ -171,7 +176,9 @@ function terrace(reach: number, steps: number) {
 }
 
 export function sanDiego(m: Model) {
+  m.lift(.024, .31, .54);
   traces(m);
+  m.lift(.99, .41, .904);
   m.box([0, .035, 0], [.845, .062, .845], stone);
   m.box([0, .073, 0], [.778, .025, .778], SILVER);
   m.box([0, .193, 0], [.528, .221, .528], GLASS, [0, 0, 0], [15, 2]);
@@ -224,6 +231,7 @@ export function sanDiego(m: Model) {
   }
   m.box([0, .921, 0], [.378, .072, .225], SILVER, [0, 0, 0], [14, 2]);
   m.box([0, .96, 0], [.39, .012, .24], IVORY);
+  m.lift(.28, .36, .71);
   for (const s of [-1, 1]) for (const d of [-1, 1]) {
     tree(m, s * .508, d * .542, .219, false);
     tree(m, s * .625, d * .456, .173, false);

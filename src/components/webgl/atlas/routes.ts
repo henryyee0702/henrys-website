@@ -137,10 +137,10 @@ export function createRoutes(stage: HTMLElement, places: readonly AtlasPlace[]) 
     }
   }
 
-  function update(camera: THREE.Camera, width: number, height: number, zoom: number, bank = 0) {
+  function update(camera: THREE.Camera, width: number, height: number, zoom: number, bank = 0, passage = 0) {
     const alpha = 1 - THREE.MathUtils.smoothstep(zoom, 1.16, 1.6);
     const transit = THREE.MathUtils.smoothstep(Math.abs(bank), .05, 2.3);
-    const label = alpha * (1 - transit);
+    const label = alpha * (1 - transit) * (1 - THREE.MathUtils.smoothstep(passage, .006, .16));
     group.visible = alpha > 0;
     amber.opacity = glow.opacity = alpha;
     light.uniforms.intensity.value = tailMaterial.opacity = beacon.opacity = transit * alpha;

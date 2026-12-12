@@ -38,7 +38,11 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
                 <p class="atlas-story-copy">{p.body}<span lang="en">{p.bodyEn}</span></p>
                 <p class="atlas-story-copy atlas-short">{atlasCaptions[p.id][0]}<span lang="en">{atlasCaptions[p.id][1]}</span></p>
                 <div class="atlas-story-links">
-                  <a href={p.link}>{p.action} <small lang="en">{p.actionEn}</small> ↗</a>
+                  <a href={p.link}>{p.action} <small lang="en">{p.actionEn}</small>
+                    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2">
+                      <path d="M1.5 10.5 10 2m-7 0h7v7" />
+                    </svg>
+                  </a>
                   <a class="atlas-next" href={next.indexOf(p.id) === 3 ? '#atlas-overview' : `#place-${next[next.indexOf(p.id)+1]}`} data-next={next[next.indexOf(p.id)+1] ?? 'overview'}>{p.id === 'shanghai' ? '回全景' : '下一站'} <small lang="en">{p.id === 'shanghai' ? 'Overview' : 'Next'}</small> →</a>
                 </div>
               </div>
@@ -62,7 +66,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
             <span class="atlas-time" aria-hidden="true" data-time>00:29</span>
           </div>
         </div>
-        <div class="atlas-contact"><a href="https://www.linkedin.com/in/pin-han-tseng/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href="mailto:henry930702@gmail.com" aria-label="電子郵件 Email">Email ↗</a><a href="#resume" data-skip>履歷 <small lang="en">Résumé</small> ↓</a></div>
+        <div class="atlas-contact"><a href="https://www.linkedin.com/in/pin-han-tseng/" target="_blank" rel="noopener noreferrer">LinkedIn ↗︎</a><a href="mailto:henry930702@gmail.com" aria-label="電子郵件 Email">Email ↗︎</a><a href="#resume" data-skip>履歷 <small lang="en">Résumé</small> ↓</a></div>
       </div>
       <div class="atlas-stage" data-atlas-stage role="group" tabindex="0" aria-label="拖曳或按方向鍵旋轉地球與地標。Drag or use the arrow keys to rotate Earth and the landmarks.">
         <div class="atlas-flat">
@@ -112,10 +116,10 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
       </details>
       <details><summary>影像作品 <span lang="en">Selected films</span></summary>
         <div class="atlas-film-links">
-          <a href="/works/the-melting-time/">鹽埕的冰 <span lang="en">The Melting Time ↗</span></a>
-          <a href="https://www.youtube.com/watch?v=Y8iDLKpGkFo" target="_blank" rel="noopener noreferrer">我花了一整年拍了這部片… <span lang="en">A year in the making ↗</span></a>
-          <a href="https://www.youtube.com/watch?v=33BUP8Q1QI8" target="_blank" rel="noopener noreferrer">金門，請回答 <span lang="en">Kinmen, please respond ↗</span></a>
-          <a href="https://www.youtube.com/watch?v=0Sv7eQJOv24" target="_blank" rel="noopener noreferrer">尋找 <span lang="en">Searching ↗</span></a>
+          <a href="/works/the-melting-time/">鹽埕的冰 <span lang="en">The Melting Time ↗︎</span></a>
+          <a href="https://www.youtube.com/watch?v=Y8iDLKpGkFo" target="_blank" rel="noopener noreferrer">我花了一整年拍了這部片… <span lang="en">A year in the making ↗︎</span></a>
+          <a href="https://www.youtube.com/watch?v=33BUP8Q1QI8" target="_blank" rel="noopener noreferrer">金門，請回答 <span lang="en">Kinmen, please respond ↗︎</span></a>
+          <a href="https://www.youtube.com/watch?v=0Sv7eQJOv24" target="_blank" rel="noopener noreferrer">尋找 <span lang="en">Searching ↗︎</span></a>
         </div>
       </details>
       <details class="atlas-credit"><summary>地圖資料 <span lang="en">Map credits</span></summary><p>海岸線 <span lang="en">Coastlines</span> · <a href="https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/">Natural Earth</a><br />地形與海底高程 <span lang="en">Relief and bathymetry</span> · <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/">NASA Earth Observatory / GEBCO</a><br />城市夜光 <span lang="en">Night lights</span> · <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">NASA Earth Observatory · Black Marble 2016, Suomi NPP VIIRS</a></p></details>
@@ -170,9 +174,9 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     const top = notes.getBoundingClientRect().top;
     atlas.dataset.reel = '';
     if (reading) window.scrollBy({top:notes.getBoundingClientRect().top - top, behavior:'instant'});
-    scroll = mountScroll(atlas, f => {
+    scroll = mountScroll(atlas, (f, time) => {
       if (f === 0) show(undefined, true);
-      else viewer?.seek(f);
+      else viewer?.seek(f, time);
     }, syncAddress);
     if (window.scrollY <= 1) scroll.align(fraction);
     else scroll.read();

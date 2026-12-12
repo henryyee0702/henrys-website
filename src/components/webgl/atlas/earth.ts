@@ -72,22 +72,43 @@ export function createEarth(renderer: THREE.WebGLRenderer, images: EarthMaps) {
   const span = { value: new THREE.Vector2(1, 1) };
   const viewport = { value: new THREE.Vector2() };
   const world = { value: new THREE.Vector2(0, 1) };
+  // Unit vector in globe-local space, so the incision follows the chosen
+  // coastline through the camera bank. Radius and height are in world units.
+  const site = { value: new THREE.Vector3() };
+  const relief = { value: new THREE.Vector3() };
   const surface = new THREE.MeshStandardMaterial({
     map: color, bumpMap: height, bumpScale: .066, displacementMap: height, displacementScale: .021,
     roughness: .57, metalness: .33, transparent: true,
   });
   surface.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { sun, landing, viewport, world, nightMap });
-    shader.vertexShader = 'varying vec3 radial;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+    Object.assign(shader.uniforms, { sun, landing, viewport, world, nightMap, site, relief });
+    const geography = `
+      uniform vec3 site, relief;
+      uniform vec2 world;
+      varying vec3 radial;
+      varying vec3 ground;
+    `;
+    shader.vertexShader = geography + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       radial = normalMatrix * normal;
+      ground = normal - site;
+    `).replace('#include <displacementmap_vertex>', `
+      #include <displacementmap_vertex>
+      // Lift the actual relief toward the tangent plane. Keep the UVs of
+      // the original displaced vertices, including roads and city lights.
+      if (relief.x > 0.) {
+        float r = length(ground) * world.y;
+        float span = relief.x;
+        float inside = 1. - smoothstep(.66 * span, 1.06 * span + .035, r);
+        float plane = 1.015 + relief.y / world.y;
+        float bulge = max(0., plane - dot(transformed, site));
+        transformed += site * bulge * inside * smoothstep(0., .16, relief.x);
+      }
     `);
-    shader.fragmentShader = `
-      varying vec3 radial;
+    shader.fragmentShader = geography + `
       uniform sampler2D nightMap;
       uniform vec2 sun;
       uniform vec2 viewport;
-      uniform vec2 world;
       uniform float landing;
     ` + shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
@@ -117,6 +138,21 @@ export function createEarth(renderer: THREE.WebGLRenderer, images: EarthMaps) {
       outgoingLight += vec3(1.24,.73,.32) * scatter * (.08 * pow(rim, 2.) + 3.4 * pow(rim, 11.));
       outgoingLight += vec3(.68,.88,.98) * pow(rim, 34.) * (.3 + 1.7 * daylight);
       outgoingLight *= 1. - landing * .81;
+      if (relief.x > 0.) {
+        float r = length(ground) * world.y;
+        float w = max(.0012, fwidth(r));
+        float edge = r - relief.x;
+        float height = relief.z;
+        // A lit seam in the terrain, followed by a shadow from the lip.
+        // Both are registered on the sphere, not a plane facing the lens.
+        float seam = 1. - smoothstep(.0, 1.55 * w, abs(edge));
+        float wake = exp(-abs(edge) * 34.);
+        float outer = 1. - smoothstep(0., 1.2 * w, abs(edge - .035));
+        float pulse = smoothstep(.0, .13, height) * (1. - smoothstep(.4, .82, height));
+        float shade = 1. - smoothstep(.008, .095, max(0., edge));
+        outgoingLight *= 1. - .78 * shade * smoothstep(.21, .52, height);
+        outgoingLight += vec3(1., .57, .18) * pulse * (seam * 1.7 + .27 * wake + .24 * outer);
+      }
       vec2 screen = abs(gl_FragCoord.xy / viewport * 2. - 1.);
       float matte = (1. - smoothstep(.62, 1., screen.x)) * (1. - smoothstep(.66, 1., screen.y));
       diffuseColor.a *= mix(1., matte, smoothstep(1., 1.33, world.y));
@@ -194,6 +230,10 @@ export function createEarth(renderer: THREE.WebGLRenderer, images: EarthMaps) {
   flare.renderOrder = 5;
   return {
     ready, sphere, flare, atmosphere, stars: stars.points,
+    shape(normal: THREE.Vector3 | undefined, radius: number, height: number, progress: number) {
+      if (normal) site.value.copy(normal);
+      relief.value.set(radius, height, progress);
+    },
     update(zoom: number, y: number, blend: number, half: number, aspect: number, angle: number, longitude: number) {
       landing.value = blend;
       sun.value.set(Math.cos(angle), Math.sin(angle));

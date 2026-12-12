@@ -30,11 +30,10 @@ export class DragMomentum {
     this.velocity = Math.abs(v) > .16 ? v : 0;
   }
 
-  advance(seconds: number) {
+  advance(seconds: number, rate = 2.35, friction = .108) {
     if (!this.velocity) return 0;
     // Integrate viscous drag plus a little friction up to the exact stopping
     // time. The same gesture travels the same distance at 60 and 120 Hz.
-    const rate = 2.35, friction = .108;
     const speed = Math.abs(this.velocity), direction = Math.sign(this.velocity);
     const stop = Math.log1p(speed / friction) / rate;
     const dt = Math.min(seconds, stop);

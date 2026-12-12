@@ -1,35 +1,48 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Dolly } from './dolly';
 
 // CSS holds the stage in place. The native scrollbar, keyboard, trackpad and
 // touch gestures all address the same take as the play button and range input.
-export function createAtlasScroll(root: HTMLElement, seek: (fraction: number) => void, finished: () => void) {
+export function createAtlasScroll(root: HTMLElement, seek: (fraction: number, time: number) => void, finished: () => void) {
   gsap.registerPlugin(ScrollTrigger);
   const track = root.querySelector<HTMLElement>('[data-track]')!;
   let distance = track.offsetHeight;
-  let current = 0, destination = 0;
+  const dolly = new Dolly();
+  let destination = 0;
   let frame = 0, last = 0, written = -1;
   let sampling = false;
+  let touching = false;
+  const listeners = new AbortController();
+  const passive = { passive: true, signal: listeners.signal };
+  const touch = (e: TouchEvent) => { touching = e.touches.length === 1; };
+  window.addEventListener('touchstart', touch, passive);
+  window.addEventListener('touchend', touch, passive);
+  window.addEventListener('touchcancel', touch, passive);
 
   function cancel() {
     cancelAnimationFrame(frame);
     frame = last = 0;
+    dolly.stop();
     root.removeAttribute('data-scrubbing');
   }
 
   function sample(now: number) {
-    const dt = last ? Math.min(80, now - last) : 16;
+    const dt = last ? (now - last) / 1000 : 1 / 60;
     last = now;
-    const gap = destination - current;
-    const settled = Math.abs(gap) * distance < .45 || window.scrollY > distance + window.innerHeight * .25;
-    current = settled ? destination : current + gap * -Math.expm1(-dt / 96);
+    const beyond = window.scrollY > distance + window.innerHeight * .25;
+    const settled = beyond || dolly.follow(destination, dt, touching, distance);
+    if (beyond) dolly.stop(destination);
+    // Schedule first so the next scroll sample supersedes any pending
+    // camera blend in the viewer instead of drawing twice on the same tick.
+    if (!settled) frame = requestAnimationFrame(sample);
     sampling = true;
-    seek(current);
+    seek(dolly.position, now);
     sampling = false;
     if (settled) {
       cancel();
       finished();
-    } else frame = requestAnimationFrame(sample);
+    }
   }
 
   function scroll() {
@@ -37,10 +50,12 @@ export function createAtlasScroll(root: HTMLElement, seek: (fraction: number) =>
     if (Math.abs(y - written) < 1 || !distance || distance !== track.offsetHeight) return;
     written = -1;
     const position = Math.min(1, y / distance);
-    if (position === destination && (frame || position === current)) return;
+    if (position === destination && (frame || position === dolly.position)) return;
     destination = position;
-    root.dataset.scrubbing = '';
-    if (!frame) frame = requestAnimationFrame(sample);
+    if (!frame) {
+      root.dataset.scrubbing = '';
+      frame = requestAnimationFrame(sample);
+    }
   }
 
   // Explicit navigation should leave the reader at that chapter. Mark our
@@ -48,7 +63,8 @@ export function createAtlasScroll(root: HTMLElement, seek: (fraction: number) =>
   function align(fraction: number) {
     if (sampling) return;
     cancel();
-    current = destination = fraction;
+    dolly.stop(fraction);
+    destination = fraction;
     written = Math.round(fraction * distance);
     if (Math.abs(window.scrollY - written) >= 1) window.scrollTo({ top: written, behavior: 'instant' });
   }
@@ -61,7 +77,7 @@ export function createAtlasScroll(root: HTMLElement, seek: (fraction: number) =>
     if (!next || next === distance) return;
     const reading = window.scrollY <= distance + 1;
     distance = next;
-    if (reading) align(current);
+    if (reading) align(dolly.position);
     trigger.refresh();
   });
   resize.observe(track);
@@ -95,6 +111,7 @@ export function createAtlasScroll(root: HTMLElement, seek: (fraction: number) =>
     },
     dispose() {
       cancel();
+      listeners.abort();
       trigger.kill();
       resize.disconnect();
       details.forEach(row => row.removeEventListener('toggle', refresh));

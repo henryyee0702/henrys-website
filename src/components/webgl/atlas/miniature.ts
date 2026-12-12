@@ -4,7 +4,7 @@ import { Model, BRASS, DARK, GOLD, INK, SILVER, TAU } from './model';
 import { kaohsiung, shanghai } from './waterfront';
 import { maryland, sanDiego } from './campus';
 import { cityFinishes, reflectionSurface } from './finishes';
-import { constellation, landingRings, survey } from './constellation';
+import { constellation, survey } from './constellation';
 
 type Place = AtlasPlace['id'];
 const builders = { taiwan: kaohsiung, maryland, 'san-diego': sanDiego, shanghai };
@@ -43,10 +43,9 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
   const reflectedCamera = camera.clone();
   const materials = cityFinishes();
   const dial = makeDial().build(materials.metal, materials.glow);
-  const water = reflectionSurface();
+  const water = reflectionSurface(materials.foundation);
   const exhibits = new Map<Place, THREE.Group>();
   const starlight = constellation();
-  const rings = landingRings();
   const outlines = new Map<Place, THREE.Points>();
   const hemi = new THREE.HemisphereLight(0xd8e8ff, 0x9b754f, 1.25);
   const key = new THREE.DirectionalLight(0xffefd2, 2.68);
@@ -63,7 +62,7 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
   const bounce = new THREE.PointLight(0xffbd79, .32, 2.4);
   bounce.position.set(.85, .61, .98);
   scene.add(mount, rim, hemi, bounce);
-  mount.add(dial, key, key.target, water.plane, rings);
+  mount.add(dial, key, key.target, water.plane);
   const size = new THREE.Vector2();
   let current: Place | undefined;
 
@@ -71,7 +70,7 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     if (exhibits.has(id)) return;
     const m = new Model();
     builders[id](m);
-    const city = m.build(materials.metal, materials.glow);
+    const city = m.build(materials.metal, materials.glow, materials.depth);
     const outline = survey(city, starlight);
     outlines.set(id, outline);
     city.add(outline);
@@ -80,9 +79,40 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     mount.add(city);
   }
 
-  function draw(id: Place, position: THREE.Vector3, half: number, aspect: number, sizeFactor: number,
-    reveal: number, yaw: number, pitch: number, time: number) {
-    if (sizeFactor < .035) return;
+  function fitMirror() {
+    renderer.getDrawingBufferSize(size);
+    const factor = Math.min(.66, 1100 / Math.max(size.x, size.y));
+    water.buffer.setSize(Math.floor(size.x * factor), Math.floor(size.y * factor));
+  }
+
+  // Warm the two actual render paths after the first globe frame. The
+  // reflection is drawn offscreen, at the same resolution as in the shot.
+  function prime() {
+    if (current) return;
+    prepare('taiwan');
+    renderer.compile(scene, camera);
+    fitMirror();
+    const city = exhibits.get('taiwan')!;
+    const target = renderer.getRenderTarget();
+    reflectedCamera.position.set(0, -2, 5);
+    reflectedCamera.lookAt(0, 0, 0);
+    water.plane.visible = dial.visible = false;
+    city.visible = key.shadow.needsUpdate = true;
+    try {
+      renderer.setRenderTarget(water.buffer);
+      renderer.render(scene, reflectedCamera);
+    } finally {
+      renderer.setRenderTarget(target);
+      dial.visible = true;
+      city.visible = false;
+    }
+  }
+
+  function draw(id: Place, position: THREE.Vector3, globeCamera: THREE.OrthographicCamera,
+    scale: number, descent: number, yaw: number, pitch: number, time: number) {
+    const { smoothstep } = THREE.MathUtils;
+    const foundation = smoothstep(descent, .19, .518);
+    if (foundation <= 0) return;
     prepare(id);
     if (current !== id) {
       if (current) exhibits.get(current)!.visible = false;
@@ -91,36 +121,35 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
       key.shadow.needsUpdate = true;
     }
     const waterfront = id === 'shanghai' || id === 'taiwan';
-    // The light travels with the dial, so a single full-detail shadow map
-    // remains valid for every viewing angle of this chapter.
+    // Only refresh the full shadow map while the skyline is moving.
+    const previous = materials.descent.value;
+    if (previous !== descent && Math.min(previous, descent) < .95) key.shadow.needsUpdate = true;
+    materials.descent.value = descent;
+    dial.scale.y = .04 + .96 * smoothstep(descent, .235, .608);
     mount.rotation.y = yaw;
     renderer.getDrawingBufferSize(size);
-    const phase = sizeFactor * .42 + reveal * .58;
-    rings.visible = phase < .62;
-    if (rings.visible) {
-      rings.material.uniforms.phase.value = phase;
-      rings.scale.setScalar(1.33 + 4.9 * (1 - sizeFactor) ** 4);
-    }
-    outlines.get(id)!.visible = phase > .06 && phase < .95;
+    const phase = THREE.MathUtils.clamp((descent - .3) / .66, 0, 1);
+    outlines.get(id)!.visible = phase > .045 && phase < .97;
     starlight.uniforms.phase.value = phase;
     starlight.uniforms.resolution.value = size.y;
     materials.resolution.value = size.y;
-    materials.elevation.value = THREE.MathUtils.lerp(.008, 1.56, reveal);
+    materials.foundation.value = foundation;
     materials.pulse.value = THREE.MathUtils.euclideanModulo(time * .71, 1.46) - .15;
-    const distance = 5.35 / sizeFactor;
+    const half = globeCamera.top;
+    const focal = 5.35;
+    const distance = focal / scale;
     camera.position.set(0, Math.sin(pitch) * distance, Math.cos(pitch) * distance);
     camera.lookAt(0, 0, 0);
-    camera.aspect = aspect;
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(half / 5.35));
+    camera.aspect = globeCamera.right / half;
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(half / focal));
     camera.updateProjectionMatrix();
     // Project the optical centre onto the location pin even while the world tilts.
-    camera.projectionMatrix.elements[8] = -position.x / (half * aspect);
+    camera.projectionMatrix.elements[8] = -position.x / globeCamera.right;
     camera.projectionMatrix.elements[9] = -position.y / half;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     water.plane.visible = false;
-    if (waterfront) {
-      const factor = Math.min(.66, 1100 / Math.max(size.x, size.y));
-      water.buffer.setSize(Math.floor(size.x * factor), Math.floor(size.y * factor));
+    if (waterfront && foundation > .10) {
+      fitMirror();
       water.time.value = time;
       reflectedCamera.copy(camera);
       reflectedCamera.position.y *= -1;
@@ -133,14 +162,24 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
       renderer.setRenderTarget(null);
       dial.visible = water.plane.visible = true;
     }
+    // Share the planet's existing depth. The miniature uses perspective
+    // for the buildings and reflections, while the atlas is orthographic.
+    // At the tangent point match both depth and its local derivative.
+    // A point z units closer projects to z * focal / (focal - z).
+    const ortho = globeCamera.projectionMatrix.elements;
+    const pinDepth = ortho[10] * (position.z - globeCamera.position.z) + ortho[14];
+    const projection = camera.projectionMatrix;
+    projection.elements[10] = ortho[10] * focal - pinDepth;
+    projection.elements[14] = ortho[10] * focal * distance;
+    camera.projectionMatrixInverse.copy(projection).invert();
     renderer.autoClear = false;
-    renderer.clearDepth();
     renderer.render(scene, camera);
     renderer.autoClear = true;
   }
 
   return {
     prepare,
+    prime,
     draw,
     releaseTargets() {
       // The static fallback has different dimensions. Detach the old GL
@@ -157,8 +196,8 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
       water.buffer.dispose();
       water.plane.material.dispose();
       materials.glow.dispose();
+      materials.depth.dispose();
       starlight.dispose();
-      rings.material.dispose();
       materials.metal.dispose();
       key.shadow.dispose();
     },

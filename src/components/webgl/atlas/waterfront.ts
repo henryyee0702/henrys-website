@@ -7,6 +7,7 @@ const pearl: Finish = [0xa63155, .24, .45];
 const quartz: Finish = [0x6aa1b2, .16, .55];
 
 function quay(m: Model) {
+  m.lift(.08, .345, .55);
   m.box([0, .014, .18], [1.67, .03, .083], DARK);
   m.box([0, .031, .203], [1.68, .004, .01], GOLD);
   for (let i = -13; i <= 13; i++) {
@@ -23,6 +24,8 @@ function quay(m: Model) {
       const x = i * .107 + .022 * (m.random() - .5);
       if (row === 2 && Math.abs(x) < .38) continue;
       const h = .07 + (.29 + Math.abs(x) * .32) * (.28 + m.random() * .65);
+      const offset = .075 * Math.abs(x) + row * .021;
+      m.lift(h + .062, .355 + offset, .61 + offset);
       const w = .056 + m.random() * .046;
       const finish = [DARK, GLASS, INK, quartz][Math.floor(4 * m.random())];
       m.box([x, h / 2, z], [w, h, .111], finish, [0, .04 * i, 0], [6, Math.round(h * 44)]);
@@ -34,6 +37,7 @@ function quay(m: Model) {
     }
   }
   // A low two-deck ferry gives the river and the skyline a common scale.
+  m.lift(.14, .47, .73);
   const z = .49;
   m.box([-.12, .016, z], [.265, .035, .065], INK, [0, -.08, 0]);
   m.box([-.12, .036, z], [.251, .009, .069], GOLD, [0, -.08, 0]);
@@ -73,6 +77,7 @@ export function kaohsiung(m: Model) {
   quay(m);
   // Tuntex, seen across the harbour. The through-opening, raised eaves and
   // paired shoulders follow the proportions of the owner's 85 Tower film.
+  m.lift(1.43, .39, .94);
   const z = -.035;
   m.box([0, .092, z], [.55, .184, .311], bronze, [0, 0, 0], [14, 10]);
   for (let i = 0; i < 5; i++) m.box([0, .036 + i * .036, z], [.56, .006, .32], BRASS);
@@ -111,8 +116,10 @@ export function kaohsiung(m: Model) {
   for (let i = 0; i < 4; i++) m.cylinder([0, 1.277 + i * .012, z], .045 - i * .008, .013, i % 2 ? SILVER : jade, .036 - i * .008, 10);
   m.cylinder([0, 1.361, z], .006, .083, SILVER, .002, 10);
   m.lamp([0, 1.406, z], .005);
+  m.lift(.32, .41, .71);
   crane(m, -.54, .06, .30);
   crane(m, -.395, .066, .235);
+  m.lift(.27, .46, .755);
   // Concert hall and stepped terraces at the edge of the water.
   for (let i = 0; i < 9; i++) {
     const h = .076 + .16 * Math.exp(-(((i - 3) / 2.6) ** 2));
@@ -152,6 +159,7 @@ function twist() {
 
 export function shanghai(m: Model) {
   quay(m);
+  m.lift(1.20, .37, .84);
   const x = -.411, z = .014;
   for (let i = 0; i < 3; i++) {
     const a = TAU * i / 3 + .28, dx = Math.cos(a), dz = Math.sin(a);
@@ -175,6 +183,7 @@ export function shanghai(m: Model) {
   m.cylinder([x, 1.033, z], .014, .287, SILVER, .003);
   m.lamp([x, 1.18, z], .005);
   // The World Financial Center has a real trapezoidal aperture.
+  m.lift(1.10, .415, .89);
   const tx = -.084, tz = -.24;
   m.box([tx, .47, tz], [.163, .94, .104], GLASS, [0, 0, 0], [10, 52]);
   for (const s of [-1, 1]) {
@@ -184,6 +193,7 @@ export function shanghai(m: Model) {
   }
   m.box([tx, 1.076, tz], [.117, .019, .112], SILVER);
   m.box([tx, 1.085, tz], [.115, .004, .114], GOLD);
+  m.lift(1.045, .445, .87);
   const jx = .101;
   m.box([jx, .245, .003], [.178, .49, .158], DARK, [0, 0, 0], [11, 26]);
   for (let j = 0; j < 8; j++) {
@@ -199,6 +209,7 @@ export function shanghai(m: Model) {
   }
   m.cylinder([jx, .958, .003], .034, .132, GOLD, .003, 8);
   m.lamp([jx, 1.024, .003], .004);
+  m.lift(1.41, .457, .948);
   const sx = .347, sz = -.135;
   m.custom('shanghai-tower', twist, [sx, 0, sz], quartz, [46, 72]);
   m.cylinder([sx, 1.251, sz], .067, .134, INK);
@@ -213,6 +224,7 @@ export function shanghai(m: Model) {
     }
   }
   m.lamp([sx - .044, 1.389, sz - .075], .005);
+  m.lift(.31, .43, .69);
   for (const dx of [-.68, -.606, -.227, .577, .65, .738]) {
     const h = .126 + m.random() * .16;
     m.box([dx, h / 2, .024], [.07, h, .136], bronze, [0, 0, 0], [4, 11]);
