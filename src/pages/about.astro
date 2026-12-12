@@ -3,225 +3,192 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { Navigation } from '@/components/layout/Navigation';
 import { Footer } from '@/components/layout/Footer';
 import { CustomCursor } from '@/components/ui/CustomCursor';
-import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
+import { atlasPlaces, atlasItinerary, openingPin } from '@/content/atlas';
+import overview from '@/assets/atlas/earth-overview.webp?url';
+import portrait from '@/assets/about/pin-han-camera.jpg?url';
+import '@/styles/about.css';
 
-const films = [
-  { id: 'Y8iDLKpGkFo', title: '我花了一整年拍了這部片...', thumbnail: 'hqdefault' },
-  { id: '33BUP8Q1QI8', title: '金門，請回答', thumbnail: 'maxresdefault' },
-  { id: '0Sv7eQJOv24', title: '尋找', thumbnail: 'maxresdefault' },
-];
+const next = atlasItinerary;
 ---
-
-<BaseLayout title="關於曾品翰">
-  <CustomCursor client:media="(pointer: fine) and (hover: hover) and (min-width: 1024px)" />
-  <NoiseOverlay />
+<BaseLayout title="關於曾品翰 · Atlas" description="曾品翰的互動世界地圖。從台灣到馬里蘭、聖地牙哥與上海，走訪積體電路研究和影像創作的四個現場。">
   <Navigation client:idle />
-
-  <main class="w-full max-w-5xl mx-auto px-4 min-[394px]:max-[430px]:px-5 min-[768px]:max-[1024px]:px-8 md:px-6 pt-28 min-[394px]:max-[430px]:pt-32 min-[768px]:max-[1024px]:pt-40 lg:pt-48 pb-20 min-[768px]:max-[1024px]:pb-24">
-
-    <!-- ── Hero / Intro ── -->
-    <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32 flex flex-col min-[768px]:max-[1024px]:flex-row md:flex-row gap-10 min-[768px]:max-[1024px]:gap-12 md:gap-16 items-start">
-      <div class="w-full max-w-[250px] min-[394px]:max-[430px]:max-w-[290px] min-[768px]:max-[1024px]:w-[280px] md:w-[280px] flex-shrink-0 mx-auto min-[768px]:max-[1024px]:mx-0 md:mx-0">
-        <div class="aspect-[3/4] w-full rounded-2xl overflow-hidden bg-white/5 border border-white/[0.08] relative">
-          <img src="https://res.cloudinary.com/dt8x2v9id/image/upload/f_auto,q_auto/v1774251566/IMG_6693_2_zbnzkh.jpg" alt="Pin-Han Tseng Portrait" class="object-cover w-full h-full" loading="eager" />
-        </div>
+  <CustomCursor client:media="(pointer: fine) and (hover: hover) and (min-width: 1024px)" />
+  <main class="atlas" data-atlas>
+    <section id="atlas-overview" class="atlas-gallery" aria-label="互動世界地圖 · Interactive world atlas">
+      <div class="atlas-identity">
+        <h1>曾品翰<span lang="en">Pin-Han Tseng</span></h1>
+        <p>電機工程・影像創作<span lang="en">Electrical engineering &amp; filmmaking</span></p>
+        <div class="atlas-contact"><a href="https://www.linkedin.com/in/pin-han-tseng/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href="mailto:henry930702@gmail.com" aria-label="電子郵件 Email">Email ↗</a></div>
       </div>
-      <div class="w-full md:flex-1">
-        <p class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-6">About</p>
-        <h1 class="text-[2rem] min-[394px]:max-[430px]:text-[2.3rem] min-[768px]:max-[1024px]:text-[3.25rem] md:text-5xl font-bold tracking-tighter text-white mb-8 md:mb-10 leading-[1.08]">
-          曾品翰<span class="block text-base min-[394px]:max-[430px]:text-lg min-[768px]:max-[1024px]:text-[1.15rem] md:text-xl font-light text-[#86868B] tracking-tight mt-2">Pin-Han Tseng — Henry</span>
-        </h1>
-        <blockquote class="text-[1.05rem] min-[394px]:max-[430px]:text-[1.15rem] min-[768px]:max-[1024px]:text-[1.4rem] md:text-2xl text-white/90 font-medium leading-relaxed tracking-tight mb-8 md:mb-10 border-l-2 border-white/[0.1] pl-4 min-[768px]:max-[1024px]:pl-5 md:pl-6">
-          「欸，曾品翰，你一個電機系的，Layout 畫完了嗎？」
-        </blockquote>
+      <div class="atlas-stage" data-atlas-stage role="group" tabindex="0" aria-label="旋轉世界地球，使用拖曳或方向鍵。Drag or use the arrow keys to rotate the globe.">
+        <div class="atlas-flat">
+          <div class="atlas-still">
+            <img src={overview} width="1800" height="1800" alt="以太平洋為中心的地球浮雕 · Relief globe centered on the Pacific" fetchpriority="high" />
+            {atlasPlaces.map(p => <a href={`#place-${p.id}`} class="atlas-static-point" data-place={p.id} style={openingPin(p)}><span>{p.zh}<small lang="en">{p.en}</small></span></a>)}
+          </div>
+        </div>
+        {atlasPlaces.map(p => <button hidden class="atlas-marker" data-map-point={p.id} data-place={p.id}><span>{p.zh}</span><small lang="en">{p.en}</small></button>)}
+        <button hidden type="button" class="atlas-tour" data-tour><i aria-hidden="true"></i><span data-tour-zh>播放導覽</span><small data-tour-en lang="en">Play tour</small></button>
+        <span aria-hidden="true" class="atlas-gesture">拖曳旋轉 <span lang="en">Drag to rotate</span></span>
       </div>
-    </section>
+      <nav aria-label="地點 · Locations" class="atlas-index">
+        {atlasPlaces.map(p => <a href={`#place-${p.id}`} data-place={p.id}><span>{p.zh}</span><small lang="en">{p.en}</small></a>)}
+      </nav>
+      <button hidden type="button" class="atlas-reset" data-overview>全景 <span lang="en">Overview</span> ⤾</button>
 
-    <!-- ── Personal Statement ── -->
-    <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32 max-w-3xl">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-8">Statement</h2>
-      <div class="space-y-5 md:space-y-6 text-[#A1A1AA] font-light leading-[1.85] text-[15px] min-[768px]:max-[1024px]:text-base md:text-base">
-        <p>
-          我腦中那顆像 Windows 電腦一樣的風扇又開始狂轉，在 0.8V 低電壓下發出瀕臨極限的哀鳴。
-        </p>
-        <p>
-          我是 Henry，江湖人稱「中山派掌門人」。平時，我在 Cadence 的 16nm 世界裡與電晶體纏鬥，和一條條線路短兵相接；但骨子裡，卻始終流著電影人的熱血。曾憑一部《鹽埕的冰》在影壇江湖奪下金獎，也因此更相信：<span class="text-white font-normal">再冰冷的技術背後，都能藏著一個有溫度的故事。</span>
-        </p>
-        <p>
-          現在的我，一手背著 GRE，一手帶著 Fulbright 的武林帖，準備跨海闖蕩美國，走進 UCSD 的新江湖。
-        </p>
-        <p>
-          如果你看到一個身高 180 公分、背著相機、剛練完拳擊還在喘的男子，先別懷疑，那就是我。我總在科技與人文的邊界反覆橫跳，想做的事很簡單——<span class="text-white font-normal">在硬梆梆的矽晶片上，寫出最有溫度的故事。</span>
-        </p>
-      </div>
-    </section>
-
-    <!-- ── Education ── -->
-    <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Education</h2>
-      <div class="space-y-8 md:space-y-10">
-        <div class="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-8">
-          <div class="md:w-40 flex-shrink-0">
-            <span class="text-xs text-[#86868B] tracking-wide">2022 – 2026</span>
-          </div>
-          <div>
-            <h3 class="text-lg font-medium text-white tracking-tight">國立中山大學 National Sun Yat-sen University</h3>
-            <p class="text-[#A1A1AA] font-light mt-1">電機工程學系 — B.S. in Electrical Engineering</p>
-          </div>
-        </div>
-        <div class="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-8">
-          <div class="md:w-40 flex-shrink-0">
-            <span class="text-xs text-[#86868B] tracking-wide">2026 Summer</span>
-          </div>
-          <div>
-            <h3 class="text-lg font-medium text-white tracking-tight">UC San Diego — Summer Research</h3>
-            <p class="text-[#A1A1AA] font-light mt-1">Fulbright EMI Waiver Program scholar</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Awards & Honors ── -->
-    <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Awards & Honors</h2>
-      <div class="space-y-5 md:space-y-6">
-        <div class="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-8 pb-6 border-b border-white/[0.05]">
-          <div class="md:w-40 flex-shrink-0">
-            <span class="text-xs text-[#FFD60A] tracking-wide">Gold Award</span>
-          </div>
-          <div>
-            <h3 class="text-base font-medium text-white tracking-tight">中華民國微電影協會 — 金獎（AI 生成類）</h3>
-            <p class="text-sm text-[#86868B] font-light mt-1">《鹽埕的冰 The Melting Time》— Director / AI Artist</p>
-          </div>
-        </div>
-        <div class="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-8 pb-6 border-b border-white/[0.05]">
-          <div class="md:w-40 flex-shrink-0">
-            <span class="text-xs text-[#86868B] tracking-wide">2026</span>
-          </div>
-          <div>
-            <h3 class="text-base font-medium text-white tracking-tight">Fulbright EMI Waiver Program</h3>
-            <p class="text-sm text-[#86868B] font-light mt-1">Selected for UCSD summer research placement</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Research & Engineering ── -->
-    <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Research & Engineering</h2>
-      <div class="space-y-8 md:space-y-10">
-        <div class="flex flex-col md:flex-row gap-2 md:gap-8">
-          <div class="md:w-40 flex-shrink-0">
-            <span class="text-xs text-[#86868B] tracking-wide">VLSI</span>
-          </div>
-          <div class="max-w-2xl">
-            <h3 class="text-base font-medium text-white tracking-tight mb-2">TSMC 16nm ADFP Simulation</h3>
-            <p class="text-[#A1A1AA] font-light leading-relaxed text-sm">
-              Cadence Virtuoso 環境下進行先進製程 Layout 設計與模擬，經歷完整的 IC 設計流程——從電路設計、佈局到寄生參數萃取與驗證。
-            </p>
-          </div>
-        </div>
-        <div class="flex flex-col md:flex-row gap-2 md:gap-8">
-          <div class="md:w-40 flex-shrink-0">
-            <span class="text-xs text-[#86868B] tracking-wide">Film / AI</span>
-          </div>
-          <div class="max-w-2xl">
-            <h3 class="text-base font-medium text-white tracking-tight mb-2">AI-driven Visual Storytelling</h3>
-            <p class="text-[#A1A1AA] font-light leading-relaxed text-sm">
-              結合機器學習影像生成技術與傳統敘事結構，探索 AI 工具在電影製作中的可能性。
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Leadership ── -->
-    <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Leadership</h2>
-      <div class="flex flex-col md:flex-row gap-2 md:gap-8">
-        <div class="md:w-40 flex-shrink-0">
-          <span class="text-xs text-[#86868B] tracking-wide">Club</span>
-        </div>
-        <div class="max-w-2xl">
-          <h3 class="text-base font-medium text-white tracking-tight mb-2">中山大學慢跑社 — 社長</h3>
-          <p class="text-[#A1A1AA] font-light leading-relaxed text-sm">
-            帶領社團完成年度規劃、跨校聯合路跑，以及不計其數的清晨「痛苦指數爆表」晨跑。
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── International ── -->
-    <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">International</h2>
-      <div class="max-w-3xl space-y-5 md:space-y-6 text-[#A1A1AA] font-light leading-[1.85] text-[14px] min-[768px]:max-[1024px]:text-[15px] md:text-sm">
-        <p>
-          2026 年夏天，我將以 Fulbright EMI Waiver Program 學者身分前往加州大學聖地牙哥分校（UCSD）進行暑期研究，踏入新的學術舞台。這趟旅程不只是技術的延伸，也是視野與思維方式的重新校準。
-        </p>
-      </div>
-    </section>
-
-    <!-- ── Visual Narratives / YouTube ── -->
-    <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Visual Narratives</h2>
-      <div class="grid grid-cols-1 min-[768px]:max-[1024px]:grid-cols-2 md:grid-cols-2 gap-5 md:gap-6">
-        {films.map((film) => (
-          <figure>
-            <div class="relative aspect-video overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.03]">
-              <a
-                href={`https://www.youtube.com/watch?v=${film.id}`}
-                data-film={film.id}
-                data-title={film.title}
-                aria-label={`播放《${film.title}》`}
-                class="group absolute inset-0 grid place-items-center focus-visible:outline-offset-[-4px]"
-              >
-                <img class="absolute inset-0 h-full w-full object-cover" src={`https://i.ytimg.com/vi/${film.id}/${film.thumbnail}.jpg`} alt="" width="480" height="270" loading="lazy" decoding="async" />
-                <span aria-hidden="true" class="relative grid h-12 w-16 place-items-center rounded-xl bg-black/80 text-xl text-white group-hover:bg-red-700">▶</span>
-              </a>
+      <div class="atlas-stories" aria-live="polite">
+        {atlasPlaces.map(p => (
+          <article id={`place-${p.id}`} data-story={p.id} class="atlas-story">
+            <p class="atlas-date">{p.date}</p>
+            <h2>{p.title}<span lang="en">{p.titleEn}</span></h2>
+            <p class="atlas-story-copy">{p.body}<span lang="en">{p.bodyEn}</span></p>
+            <div class="atlas-story-links">
+              <a href={p.link}>{p.action} <small lang="en">{p.actionEn}</small> ↗</a>
+              <a class="atlas-next" href={next.indexOf(p.id) === 3 ? '#atlas-overview' : `#place-${next[next.indexOf(p.id)+1]}`} data-next={next[next.indexOf(p.id)+1] ?? 'overview'}>{p.id === 'shanghai' ? '回全景' : '下一站'} <small lang="en">{p.id === 'shanghai' ? 'Overview' : 'Next'}</small> →</a>
             </div>
-            <figcaption class="mt-3 text-xs tracking-wide text-[#86868B]">
-              <a href={`https://www.youtube.com/watch?v=${film.id}`} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-6 items-center gap-2 hover:text-white">
-                {film.title}<span class="text-subtle">YouTube ↗</span>
-              </a>
-            </figcaption>
-          </figure>
+          </article>
         ))}
       </div>
     </section>
-
-    <!-- ── Contact ── -->
-    <section class="mb-10 md:mb-16">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Contact</h2>
-      <div class="flex flex-col sm:flex-row gap-4 sm:gap-6">
-        <a href="mailto:henry930702@gmail.com" class="text-[13px] md:text-sm text-[#A1A1AA] hover:text-white transition-colors tracking-wide interactive-node break-all">
-          henry930702@gmail.com
-        </a>
-        <a href="https://www.linkedin.com/in/pin-han-tseng/" target="_blank" rel="noopener noreferrer" class="text-[13px] md:text-sm text-[#A1A1AA] hover:text-white transition-colors tracking-wide interactive-node">
-          LinkedIn ↗
-        </a>
-      </div>
+    <section class="atlas-notes" aria-label="履歷與作品 · Résumé and films">
+      <details><summary>履歷摘要 <span lang="en">Résumé</span></summary>
+        <div class="atlas-resume">
+          <img loading="lazy" src={portrait} width="1589" height="1058" alt="曾品翰在街邊取景 · Pin-Han filming on location" />
+          <dl>
+            <div><dt>工程 <span lang="en">Engineering</span></dt><dd>階層式 FPGA 實體設計、靜態時序分析、PLL 全客製佈局<span lang="en">Hierarchical FPGA physical design, static timing analysis, full-custom PLL layout</span></dd></div>
+            <div><dt>影像 <span lang="en">Film</span></dt><dd>《鹽埕的冰》導演，青春有影大學盃 AI 生成組金獎<span lang="en">Director of The Melting Time. Gold Award, AI category, Youth Film Awards.</span></dd></div>
+            <div><dt>領導 <span lang="en">Leadership</span></dt><dd>國立中山大學慢跑社社長，2024–2025<span lang="en">President, NSYSU Jogging Club</span></dd></div>
+          </dl>
+        </div>
+      </details>
+      <details><summary>影像作品 <span lang="en">Selected films</span></summary>
+        <div class="atlas-film-links">
+          <a href="/works/the-melting-time/">鹽埕的冰 <span lang="en">The Melting Time ↗</span></a>
+          <a href="https://www.youtube.com/watch?v=Y8iDLKpGkFo" target="_blank" rel="noopener noreferrer">我花了一整年拍了這部片… <span lang="en">A year in the making ↗</span></a>
+          <a href="https://www.youtube.com/watch?v=33BUP8Q1QI8" target="_blank" rel="noopener noreferrer">金門，請回答 <span lang="en">Kinmen, please respond ↗</span></a>
+          <a href="https://www.youtube.com/watch?v=0Sv7eQJOv24" target="_blank" rel="noopener noreferrer">尋找 <span lang="en">Searching ↗</span></a>
+        </div>
+      </details>
+      <details class="atlas-credit"><summary>地圖資料 <span lang="en">Map credits</span></summary><p>海岸線 <span lang="en">Coastlines</span> · <a href="https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/">Natural Earth</a><br />地形與海底高程 <span lang="en">Relief and bathymetry</span> · <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/">NASA Earth Observatory / GEBCO</a></p></details>
     </section>
-
   </main>
-  
   <Footer />
 </BaseLayout>
 
 <script>
-  document.querySelectorAll<HTMLAnchorElement>('a[data-film]').forEach((link) => {
-    link.addEventListener('click', (event) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  import { atlasItinerary, atlasPlaces, type AtlasPlace } from '@/content/atlas';
+  import type { createResumeAtlas } from '@/components/webgl/resume-atlas';
+  import type { TourState } from '@/components/webgl/atlas-tour';
+  const atlas = document.querySelector<HTMLElement>('[data-atlas]')!;
+  const stage = atlas.querySelector<HTMLElement>('[data-atlas-stage]')!;
+  const reset = atlas.querySelector<HTMLButtonElement>('[data-overview]')!;
+  const tourButton = atlas.querySelector<HTMLButtonElement>('[data-tour]')!;
+  const tourZh = tourButton.querySelector<HTMLElement>('[data-tour-zh]')!;
+  const tourEn = tourButton.querySelector<HTMLElement>('[data-tour-en]')!;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let viewer: Awaited<ReturnType<typeof createResumeAtlas>> | undefined;
+  let selected: AtlasPlace | undefined;
+  let active = true;
+  function displayPlace(id?: string) {
+    selected = atlasPlaces.find(p => p.id === id);
+    atlas.toggleAttribute('data-focused', !!selected);
+    for (const section of atlas.querySelectorAll<HTMLElement>('[data-story]')) section.hidden = section.dataset.story !== selected?.id;
+    for (const link of atlas.querySelectorAll<HTMLElement>('[data-place]')) {
+      if (selected && link.dataset.place === selected.id) link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    }
+    reset.hidden = !selected;
+  }
+  function show(id?: string, immediate = false) {
+    displayPlace(id);
+    viewer?.focus(selected, immediate);
+  }
+  function playback(state: TourState) {
+    atlas.toggleAttribute('data-sequence',state !== 'idle');
+    tourButton.dataset.state = state;
+    const names = {idle:['播放導覽','Play tour'],playing:['暫停','Pause'],paused:['繼續','Resume'],ended:['重播','Replay']};
+    const [zh,en] = reduced.matches ? ['逐站閱覽','Step through'] : names[state];
+    tourZh.textContent = zh; tourEn.textContent = en;
+  }
+  function cue(place?: AtlasPlace) {
+    displayPlace(place?.id);
+    const url = new URL(location.href);
+    url.hash = place ? 'place-' + place.id : '';
+    if (url.href !== location.href) history.replaceState(null,'',url);
+  }
+  function frameGallery() {
+    if (window.scrollY > 1) window.scrollTo({top:0, behavior: reduced.matches ? 'instant' : 'smooth'});
+  }
+  function navigate(id?: string) {
+    const url = new URL(location.href);
+    url.hash = id ? 'place-' + id : '';
+    if (url.href !== location.href) history.pushState(null,'',url);
+    show(id);
+    frameGallery();
+  }
+  tourButton.addEventListener('click', () => {
+    if (reduced.matches) {
+      const current = selected ? atlasItinerary.indexOf(selected.id) : -1;
+      navigate(atlasItinerary[current + 1]);
+    } else {
+      viewer?.toggleTour();
+      frameGallery();
+    }
+  });
+  function readLink() {
+    show(location.hash.replace(/^#place-/,''), true);
+    if (selected) window.scrollTo({top:0, behavior:'instant'});
+  }
+  atlas.addEventListener('click', event => {
+    const target = (event.target as Element).closest<HTMLElement>('[data-place],[data-overview],[data-next]');
+    if (!target || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const id = target.dataset.place ?? target.dataset.next;
+    navigate(id === 'overview' ? undefined : id);
+    if (target === reset) {
+      stage.focus({preventScroll:true});
+    } else if (target.hasAttribute('data-next')) {
+      const focus = id === 'overview' ? atlas.querySelector<HTMLAnchorElement>('.atlas-index a') : atlas.querySelector<HTMLAnchorElement>(`.atlas-index [data-place="${id}"]`);
+      focus?.focus({preventScroll:true});
+    }
+  });
+  window.addEventListener('popstate',readLink);
+  atlas.addEventListener('keydown', event => {
+    if ((event.key === 'Escape' && (selected || atlas.hasAttribute('data-sequence'))) || (event.key === 'Home' && event.target === stage)) {
       event.preventDefault();
-      const player = document.createElement('iframe');
-      player.className = 'absolute inset-0 h-full w-full border-0';
-      player.title = link.dataset.title!;
-      player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      player.allowFullscreen = true;
-      player.referrerPolicy = 'strict-origin-when-cross-origin';
-      player.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-presentation', 'allow-popups');
-      player.src = `https://www.youtube-nocookie.com/embed/${link.dataset.film}?autoplay=1`;
-      link.replaceWith(player);
-      player.focus({ preventScroll: true });
-    });
+      navigate();
+      stage.focus({preventScroll:true});
+    }
+  });
+  readLink();
+  atlas.dataset.enhanced = '';
+  window.addEventListener('pageshow', event => {
+    if (selected && !event.persisted) window.scrollTo({top:0, behavior:'instant'});
+  });
+  async function init() {
+    try {
+      const { createResumeAtlas } = await import('@/components/webgl/resume-atlas');
+      if (!active) return;
+      const created = await createResumeAtlas(stage, atlasPlaces, {
+        availability(ready) {
+          if (!active) return;
+          stage.toggleAttribute('data-ready',ready);
+          tourButton.hidden = !ready;
+        },
+        cue,
+        playback,
+      });
+      if (!active) { created.dispose(); return; }
+      viewer = created; viewer.focus(selected,true);
+    } catch { stage.removeAttribute('data-ready'); }
+  }
+  const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { observer.disconnect(); void init(); } }, {rootMargin:'160px'});
+  observer.observe(stage);
+  // Resting views do not schedule frames. Reduced motion still permits explicit manual rotation.
+  playback('idle');
+  reduced.addEventListener('change', () => { viewer?.focus(selected, true); playback('idle'); });
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) { viewer?.pauseTour(); return; }
+    active = false; observer.disconnect(); viewer?.dispose(); window.removeEventListener('popstate',readLink);
   });
 </script>

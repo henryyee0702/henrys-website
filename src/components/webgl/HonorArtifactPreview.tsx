@@ -12,6 +12,7 @@ export const HonorArtifactPreview: React.FC<{ artifact: HonorArtifactConfig }> =
   const mountRef = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<HonorScene | null>(null);
   const [contextAvailable, setContextAvailable] = useState(true);
+  const [closed, setClosed] = useState(false);
   const [result, setResult] = useState<{ scene: HonorScene; artifact: HonorArtifactConfig; loaded: boolean } | null>(null);
 
   useEffect(() => {
@@ -37,6 +38,7 @@ export const HonorArtifactPreview: React.FC<{ artifact: HonorArtifactConfig }> =
 
   useEffect(() => {
     if (!scene || !canRender) return;
+    setClosed(false);
     let cancelled = false;
     void scene.show(artifact).then(() => {
       if (!cancelled) setResult({ scene, artifact, loaded: true });
@@ -73,15 +75,25 @@ export const HonorArtifactPreview: React.FC<{ artifact: HonorArtifactConfig }> =
       />
 
       <a
-        href={artifact.frontTextureUrl}
+        href={artifact.documentUrl ?? artifact.frontTextureUrl}
         target="_blank"
         rel="noopener"
-        aria-label={`放大檢視${artifact.staticImageAlt.replace(' 3D 預覽', '')}原圖（另開視窗）`}
-        title="放大檢視原圖"
+        aria-label={`放大檢視${artifact.staticImageAlt.replace(' 3D 預覽', '')}${artifact.documentUrl ? ' PDF' : '原圖'}（另開視窗）`}
+        title={artifact.documentUrl ? '開啟完整證書 PDF' : '放大檢視原圖'}
         className="absolute bottom-3 right-3 z-30 grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/55 text-white/80 hover:text-white focus-visible:outline-white sm:bottom-4 sm:right-4 md:bottom-5 md:right-5"
       >
         <ZoomIn size={18} aria-hidden="true" />
       </a>
+
+      {artifact.recipe === 'shanghai-finalist' && (ready ? (
+        <button type="button" aria-pressed={closed}
+          onClick={() => { scene?.setClosed(!closed); setClosed(!closed); }}
+          className="absolute top-3 left-3 z-20 min-h-11 rounded-full border border-white/20 bg-black/75 px-4 text-xs text-white">
+          {closed ? '展開 · Open' : '合上 · Close'}
+        </button>
+      ) : (
+        <a href={artifact.backTextureUrl} target="_blank" rel="noopener" className="absolute top-3 left-3 z-20 flex min-h-11 items-center rounded-full bg-black/75 px-4 text-xs text-white">封面 · Covers ↗</a>
+      ))}
 
       {ready && (
         <div aria-hidden="true" className="honor-drag-hint pointer-events-none absolute inset-x-3 bottom-3 z-20 flex justify-center sm:inset-x-4 sm:bottom-4 md:inset-x-5 md:bottom-5">

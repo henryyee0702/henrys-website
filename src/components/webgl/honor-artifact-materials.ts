@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { HonorArtifactConfig } from '@/content/achievements';
+import { createBookletGeometry } from './honor-booklet';
 
 const createBaseFrontMaterial = (texture: THREE.Texture, emissiveIntensity: number) =>
   new THREE.MeshStandardMaterial({
@@ -293,33 +294,90 @@ const createMicroMovieBackMaterial = (texture: THREE.Texture) => {
   return material;
 };
 
-const createFulbrightBackMaterial = () =>
+const createIsrpFrontMaterial = (texture: THREE.Texture, emissiveIntensity: number) => {
+  const material = new THREE.MeshPhysicalMaterial({
+    map: texture,
+    emissive: 0xffffff,
+    emissiveMap: texture,
+    emissiveIntensity,
+    clearcoat: 1,
+    clearcoatRoughness: 0.22,
+  });
+
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `
+        // Read the printed inks from the original scan in linear RGB. UV bounds keep the
+        // signatures and body copy on uncoated paper even where their ink is also navy.
+        float goldInk = smoothstep(0.10, 0.32, diffuseColor.r - diffuseColor.b)
+          * smoothstep(0.035, 0.15, diffuseColor.g - diffuseColor.b);
+        float corner = max(smoothstep(1.42, 1.48, vMapUv.x + vMapUv.y),
+                           1.0 - smoothstep(0.30, 0.36, vMapUv.x + vMapUv.y));
+        float navyVarnish = corner * (1.0 - smoothstep(0.07, 0.18, max(diffuseColor.r, diffuseColor.b)));
+        float grainPhase = dot(vMapUv, vec2(73.0, 249.0)) * 6.2831853;
+        float brushed = sin(grainPhase) * (1.0 - smoothstep(0.65, 3.0, fwidth(grainPhase)));
+        float roughnessFactor = mix(0.93, mix(0.32, 0.44, corner) + 0.035 * brushed, goldInk);
+        roughnessFactor = mix(roughnessFactor, 0.22, navyVarnish);
+      `)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(0.0, 0.58, goldInk);')
+      .replace('#include <lights_physical_fragment>', `
+        #include <lights_physical_fragment>
+        material.clearcoat *= max(0.25 * goldInk, 0.8 * navyVarnish);
+      `);
+  };
+  material.customProgramCacheKey = () => 'ucsd-isrp-satin-gold-spot-varnish';
+  return material;
+};
+
+const createShanghaiPrint = (texture: THREE.Texture, intensity = .12) => {
+  const material = createBaseFrontMaterial(texture, intensity);
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `
+        float blueVarnish = smoothstep(.04, .22, diffuseColor.b - diffuseColor.r);
+        float redInk = smoothstep(.08, .38, diffuseColor.r - max(diffuseColor.b, diffuseColor.g));
+        float roughnessFactor = mix(mix(.92, .44, redInk), .24, blueVarnish);`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = .23 * redInk + .34 * blueVarnish;');
+  };
+  material.customProgramCacheKey = () => 'shanghai-booklet-ink';
+  return material;
+};
+
+const createPaperBackMaterial = (color = 0xfdfdfd) =>
   new THREE.MeshPhysicalMaterial({
-    color: 0xfdfdfd,
+    color,
     roughness: 0.8,
     metalness: 0.0,
   });
 
 export function createHonorMesh(artifact: HonorArtifactConfig, front: THREE.Texture, back?: THREE.Texture) {
-  const portrait = artifact.orientation === 'portrait';
-  const geometry = new THREE.BoxGeometry(portrait ? 1.96 : 2.8, portrait ? 2.8 : 1.96, 0.025);
+  const image = front.image as HTMLImageElement;
+  const scale = 2.8 / Math.max(image.naturalWidth, image.naturalHeight);
+  const booklet = artifact.recipe === 'shanghai-finalist';
+  const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+  const geometry = booklet ? createBookletGeometry(width, height) : new THREE.BoxGeometry(width, height, 0.025);
   // BoxGeometry lays out the four thin edges first, followed by the front and back.
-  geometry.clearGroups();
-  geometry.addGroup(0, 24, 0);
-  geometry.addGroup(24, 6, 1);
-  geometry.addGroup(30, 6, 2);
+  if (!booklet) {
+    geometry.clearGroups();
+    geometry.addGroup(0, 24, 0);
+    geometry.addGroup(24, 6, 1);
+    geometry.addGroup(30, 6, 2);
+  }
 
-  const side = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+  const isIsrp = artifact.recipe === 'ucsd-isrp';
+  const side = new THREE.MeshStandardMaterial({ color: booklet ? 0x773c46 : isIsrp ? 0xdccead : 0x111111, roughness: 0.9 });
   const intensity = artifact.emissiveIntensity ?? 0.12;
   const frontMaterials = {
     'book-award': createBookAwardFrontMaterial,
     'jogging-president': createJoggingFrontMaterial,
     'micro-movie-gold': createMicroMovieFrontMaterial,
     'fulbright-emi': createFulbrightFrontMaterial,
+    'ucsd-isrp': createIsrpFrontMaterial,
+    'shanghai-finalist': createShanghaiPrint,
   };
   const backMaterial = back
-    ? (artifact.recipe === 'micro-movie-gold' ? createMicroMovieBackMaterial(back) : createTexturedFoilBackMaterial(back))
-    : createFulbrightBackMaterial();
+    ? (booklet ? createShanghaiPrint(back) : artifact.recipe === 'micro-movie-gold' ? createMicroMovieBackMaterial(back) : createTexturedFoilBackMaterial(back))
+    : createPaperBackMaterial(isIsrp ? 0xf4eee1 : undefined);
   const mesh = new THREE.Mesh(geometry, [side, frontMaterials[artifact.recipe](front, intensity), backMaterial]);
   mesh.castShadow = true;
   mesh.receiveShadow = true;

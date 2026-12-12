@@ -453,17 +453,25 @@ const AnimatedMeltingTime: React.FC<{ onUnavailable: () => void }> = ({ onUnavai
         needsRender = true;
       },
 
-      init() {
-        this.canvas = document.createElement('canvas');
-        this.canvas.width = 1920;
-        this.canvas.height = 1080;
-        this.context = this.canvas.getContext('2d', { alpha: false });
+      resizeSurface(width: number, height: number) {
+        if (!this.canvas || (this.texture && this.canvas.width === width && this.canvas.height === height)) return;
+        // WebGL2 texture storage has fixed dimensions. A decoded video can be larger than the poster.
+        this.texture?.dispose();
+        this.canvas.width = width;
+        this.canvas.height = height;
         this.texture = new THREE.CanvasTexture(this.canvas);
         this.texture.colorSpace = THREE.SRGBColorSpace;
         this.texture.minFilter = THREE.LinearFilter;
         this.texture.magFilter = THREE.LinearFilter;
         this.texture.generateMipmaps = false;
         this.texture.flipY = false;
+        if (screenMaterial) screenMaterial.map = this.texture;
+      },
+
+      init() {
+        this.canvas = document.createElement('canvas');
+        this.context = this.canvas.getContext('2d', { alpha: false });
+        this.resizeSurface(1920, 1080);
 
         this.video = document.createElement('video');
         this.video.muted = true;
@@ -505,8 +513,7 @@ const AnimatedMeltingTime: React.FC<{ onUnavailable: () => void }> = ({ onUnavai
           }
 
           if (this.video.videoWidth && this.video.videoHeight) {
-            this.canvas.width = this.video.videoWidth;
-            this.canvas.height = this.video.videoHeight;
+            this.resizeSurface(this.video.videoWidth, this.video.videoHeight);
             this.drawPoster();
           }
 

@@ -1,3 +1,17 @@
+@media (min-width: 1180px) {
+  #honors .honor-copy-column { container-type: inline-size; }
+  #honors .honor-copy h3 { font-size: clamp(2.25rem, 10.3cqi, 4rem); }
+}
+@media (min-width: 1180px) and (min-height: 601px) {
+  #honors .honor-view-column { padding-top: 3rem; }
+}
+
+@media (scripting: none) {
+  #honors > .sticky { display: none; }
+  #honors .honor-steps { max-width: 72rem; margin: 0 auto; padding: 3rem 1.25rem; }
+  #honors .honor-step { height: auto !important; margin: 1.5rem 0; scroll-margin-top: 5rem; }
+}
+
 /* Reserve a touch target below the viewer on narrow screens. */
 @media (max-width: 767px), (orientation: portrait) and (max-width: 1179px) {
   #honors .honor-stage {
@@ -27,6 +41,13 @@
 }
 
 /* Keep the entire interactive viewer inside the sticky section on short or tablet landscapes. */
+@media (max-width: 440px) {
+  #honors .honor-navigation { left: max(.7rem, env(safe-area-inset-left)); right: max(.7rem, env(safe-area-inset-right)); }
+  #honors .honor-navigation > div { width: 100%; gap: 0; justify-content: space-between; }
+  #honors .honor-navigation button { justify-content: center; gap: .18rem; letter-spacing: .08em; }
+  #honors .honor-navigation button > span:first-child { width: .31rem; height: .31rem; }
+}
+
 @media (orientation: landscape) and (max-height: 600px),
        (orientation: landscape) and (min-width: 768px) and (max-width: 1179px) {
   #honors .honor-stage {
@@ -52,4 +73,9 @@
 
   #honors .honor-navigation > div { flex-direction: row; }
   #honors .honor-navigation button { min-width: 44px; min-height: 44px; }
+}
+
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 600px) {
+  #honors .honor-stage { padding-bottom: calc(3rem + env(safe-area-inset-bottom)); }
+  #honors .honor-copy-column { padding-bottom: 0; }
 }

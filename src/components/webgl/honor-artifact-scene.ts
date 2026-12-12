@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { HonorArtifactConfig } from '@/content/achievements';
 import { IdleTracker } from '@/lib/adaptive-render';
 import { createHonorMesh } from './honor-artifact-materials';
+import { foldBooklet } from './honor-booklet';
 
 export function createHonorScene(mount: HTMLDivElement, onContextChange: (available: boolean) => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -64,6 +65,8 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   let timer = 0;
   let lastFrame = 0;
   let elapsed = 0;
+  let hinge = .13;
+  let hingeTarget = .13;
 
   function textureFor(url: string) {
     const cached = textures.get(url);
@@ -83,7 +86,9 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   function updateCamera() {
     if (!active) return;
     const portrait = active.orientation === 'portrait';
-    const halfWidth = (portrait ? 0.98 : 1.4) * (active.scale ?? 1);
+    const mesh = meshes.get(active);
+    if (!mesh) return;
+    const halfWidth = mesh.geometry.parameters.width * mesh.scale.x / 2;
     const fitWidth = halfWidth * 1.08 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
     camera.position.z = Math.max(active.cameraDistance ?? (portrait ? 5.2 : 4.5), fitWidth);
     camera.updateProjectionMatrix();
@@ -134,6 +139,14 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
     elapsed += dt;
     const ease = 1 - Math.pow(0.9, dt * 60);
     const lightEase = 1 - Math.pow(0.92, dt * 60);
+    if (active.recipe === 'shanghai-finalist' && Math.abs(hingeTarget - hinge) > .0001) {
+      hinge += (hingeTarget - hinge) * ease;
+      const booklet = meshes.get(active);
+      if (booklet) {
+        foldBooklet(booklet.geometry, hinge);
+        booklet.position.z = -Math.sin(hinge) * booklet.geometry.parameters.width / 4;
+      }
+    }
     macro.rotation.x += (target.x - macro.rotation.x) * ease;
     macro.rotation.y += (target.y - macro.rotation.y) * ease;
     micro.rotation.x += (offset.y * 0.15 - micro.rotation.x) * ease;
@@ -224,6 +237,12 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   mount.addEventListener('keydown', keyDown);
 
   return {
+    setClosed(closed: boolean) {
+      if (active?.recipe !== 'shanghai-finalist') return;
+      hingeTarget = closed ? 1.52 : .13;
+      target.y = closed ? 1.42 : active.baseRotationY ?? -.10;
+      wake();
+    },
     async show(artifact: HonorArtifactConfig) {
       selected = artifact;
       let mesh = meshes.get(artifact);
@@ -239,6 +258,11 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
       micro.clear();
       micro.add(mesh);
       active = artifact;
+      if (artifact.recipe === 'shanghai-finalist') {
+        hinge = hingeTarget = .13;
+        foldBooklet(mesh.geometry, hinge);
+        mesh.position.z = -Math.sin(hinge) * mesh.geometry.parameters.width / 4;
+      }
       target.set(artifact.baseRotationX ?? 0.05, artifact.baseRotationY ?? (artifact.initialFace === 'back' ? Math.PI : 0));
       macro.rotation.set(target.x, target.y, 0);
       micro.rotation.set(0, 0, 0);

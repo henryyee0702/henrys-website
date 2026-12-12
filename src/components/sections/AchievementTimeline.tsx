@@ -142,7 +142,7 @@ const WordBrokenCopy: React.FC<{
         <span key={`${viewportKey}-${line}-${lineIndex}`} className="block whitespace-nowrap">
           {words.map((word, wordIndex) => (
             <React.Fragment key={`${viewportKey}-${lineIndex}-${word}-${wordIndex}`}>
-              <span data-honor-english-word className="inline-block will-change-[color,opacity,transform,filter]">
+              <span data-honor-english-word className="inline-block">
                 {word}
               </span>
               {wordIndex < words.length - 1 ? ' ' : null}
@@ -193,19 +193,16 @@ const StaticArtifactCard: React.FC<{ item: Achievement }> = ({ item }) => {
       </div>
 
       <div className="mt-3 max-w-[min(100%,26rem)]">
-        <HonorCopyBlock
-          item={item}
-          headingTag="h3"
-          headingClassName="text-[1.55rem] font-semibold leading-[0.98] tracking-[-0.05em] text-white md:text-[2rem]"
-          englishClassName="text-[0.78rem] font-medium uppercase leading-[1.5] tracking-[0.16em] text-[#727881] md:text-[0.82rem]"
-        />
+        <h3 className="text-[1.55rem] font-semibold leading-tight tracking-[-0.05em] text-white md:text-[2rem]">{item.titleZh}</h3>
+        <p className="mt-3 text-[0.78rem] font-medium uppercase leading-relaxed tracking-[0.12em] text-[#9a9ea8] md:text-[0.82rem]">{item.titleEn}</p>
       </div>
 
       <div className="mt-5 overflow-hidden rounded-[1.2rem] border border-white/[0.06] bg-[#090909] p-4 md:p-6">
-        <a href={item.artifact.frontTextureUrl} target="_blank" rel="noopener" aria-label={`放大檢視${item.titleZh}原圖（另開視窗）`} className="block cursor-zoom-in">
+        <a href={item.artifact.documentUrl ?? item.artifact.frontTextureUrl} target="_blank" rel="noopener" aria-label={`放大檢視${item.titleZh}${item.artifact.documentUrl ? ' PDF' : '原圖'}（另開視窗）`} className="block cursor-zoom-in">
           <img src={item.artifact.frontTextureUrl} alt={item.artifact.staticImageAlt} className="aspect-[16/10] w-full object-contain" loading="lazy" />
         </a>
       </div>
+      {item.artifact.recipe === 'shanghai-finalist' && <a className="mt-2 inline-flex min-h-11 items-center text-sm text-white/80 underline" href={item.artifact.backTextureUrl} target="_blank" rel="noopener">展開封面與封底 · View covers ↗</a>}
     </div>
   );
 };
@@ -223,6 +220,16 @@ export const AchievementTimeline: React.FC = () => {
   const coarsePointer = useMediaQuery('(pointer: coarse)');
   const isLargeViewport = useMediaQuery('(min-width: 1024px)');
   const activeItem = achievements[activeIndex];
+
+  useIsomorphicLayoutEffect(() => {
+    if (!reducedMotion) return;
+    // Hydration replaces the tall scroll steps with static cards. Restore the incoming link
+    // against the new layout so that a shared certificate still opens at its own heading.
+    const id = window.location.hash.slice(1);
+    if (!achievements.some((item) => item.id === id)) return;
+    const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'instant' }));
+    return () => cancelAnimationFrame(frame);
+  }, [reducedMotion]);
 
   const setActiveAchievement = (index: number) => {
     if (index < 0 || index >= achievements.length) return;
@@ -242,18 +249,26 @@ export const AchievementTimeline: React.FC = () => {
       if (!steps.length) return;
 
       const selectStep = (index: number) => {
-        if (navigationTarget.current !== null && navigationTarget.current !== index) return;
-        navigationTarget.current = null;
+        if (navigationTarget.current !== null) return;
         setActiveAchievement(index);
       };
-      const finishNavigation = () => {
-        if (navigationTarget.current === null) return;
-        navigationTarget.current = null;
+      const centeredStep = () => {
         const center = window.innerHeight / 2;
-        setActiveAchievement(steps.findIndex((step) => {
+        return steps.findIndex((step) => {
           const rect = step.getBoundingClientRect();
           return rect.top <= center && rect.bottom > center;
-        }));
+        });
+      };
+      const finishNavigation = () => {
+        if (navigationTarget.current !== null && navigationTarget.current === centeredStep()) navigationTarget.current = null;
+      };
+      const interruptNavigation = () => {
+        if (navigationTarget.current === null) return;
+        navigationTarget.current = null;
+        setActiveAchievement(centeredStep());
+      };
+      const interruptOnKey = (event: KeyboardEvent) => {
+        if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) interruptNavigation();
       };
       steps.forEach((step, index) => {
         ScrollTrigger.create({
@@ -264,14 +279,16 @@ export const AchievementTimeline: React.FC = () => {
           onEnterBack: () => selectStep(index),
         });
       });
-      ScrollTrigger.addEventListener('scrollEnd', finishNavigation);
-      window.addEventListener('wheel', finishNavigation, { passive: true });
-      window.addEventListener('touchmove', finishNavigation, { passive: true });
+      window.addEventListener('scroll', finishNavigation, { passive: true });
+      window.addEventListener('wheel', interruptNavigation, { passive: true });
+      window.addEventListener('touchmove', interruptNavigation, { passive: true });
+      window.addEventListener('keydown', interruptOnKey);
       return () => {
         navigationTarget.current = null;
-        ScrollTrigger.removeEventListener('scrollEnd', finishNavigation);
-        window.removeEventListener('wheel', finishNavigation);
-        window.removeEventListener('touchmove', finishNavigation);
+        window.removeEventListener('scroll', finishNavigation);
+        window.removeEventListener('wheel', interruptNavigation);
+        window.removeEventListener('touchmove', interruptNavigation);
+        window.removeEventListener('keydown', interruptOnKey);
       };
     }, sectionRef);
 
@@ -339,7 +356,6 @@ export const AchievementTimeline: React.FC = () => {
       yPercent: 8,
       scale: 0.985,
       rotateX: -8,
-      filter: 'blur(1.6px)',
       transformOrigin: '50% 100%',
     });
 
@@ -356,7 +372,6 @@ export const AchievementTimeline: React.FC = () => {
           yPercent: 0,
           scale: 1,
           rotateX: 0,
-          filter: 'blur(0px)',
           duration: ENGLISH_WORD_DURATION,
           ease: 'none',
         },
@@ -391,7 +406,7 @@ export const AchievementTimeline: React.FC = () => {
       <section id="honors" className="mx-auto max-w-6xl px-5 py-20 md:px-6 md:py-24">
         <div className="space-y-6">
           {achievements.map((item) => (
-            <div key={`${item.year}-${item.titleZh}`} id={`honor-${item.year}`}>
+            <div key={item.id} id={item.id} className="scroll-mt-24">
               <StaticArtifactCard item={item} />
             </div>
           ))}
@@ -410,7 +425,7 @@ export const AchievementTimeline: React.FC = () => {
           style={{ backgroundColor: activeItem.artifact.accentColor }}
         />
         {activeIndex === achievements.length - 1 ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[22svh] bg-[linear-gradient(180deg,rgba(5,5,5,0)_0%,rgba(5,5,5,0.88)_45%,rgba(5,5,5,1)_100%)]" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[22svh] bg-[linear-gradient(180deg,transparent,#050505)]" />
         ) : null}
 
         <div className="honor-stage relative z-10 mx-auto flex h-full w-full max-w-[1480px] flex-col gap-5 px-5 py-6 min-[768px]:gap-6 min-[768px]:px-8 min-[768px]:py-8 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,4.7fr)_minmax(0,5.3fr)] min-[1180px]:items-start min-[1180px]:gap-10 min-[1180px]:px-12 min-[1180px]:py-10 xl:px-14 xl:py-12">
@@ -438,34 +453,39 @@ export const AchievementTimeline: React.FC = () => {
           </div>
         </div>
 
-        <nav aria-label="獎項年份" className="honor-navigation absolute bottom-6 left-4 right-4 z-30 flex items-center gap-3 md:bottom-auto md:left-auto md:right-10 md:top-1/2 md:-translate-y-1/2 md:flex-col md:gap-4">
+        <nav aria-label="獎項年份 · Honors" className="honor-navigation absolute bottom-6 left-4 right-4 z-30 flex items-center gap-3 md:bottom-auto md:left-auto md:right-10 md:top-1/2 md:-translate-y-1/2 md:flex-col md:gap-4">
           <div className="flex items-center gap-2.5 md:flex-col md:gap-3">
             {achievements.map((item, index) => (
               <button
-                key={`${item.year}-${index}`}
+                key={item.id}
                 type="button"
                 onClick={() => goToSlide(index)}
                 className={`group flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] transition-colors duration-300 ${activeIndex === index ? 'text-white' : 'text-subtle hover:text-white'}`}
-                aria-label={`Go to honor ${item.year}: ${item.titleZh}`}
+                aria-label={`${item.year}${item.programLabel ? ' ' + item.programLabel : ''} · ${item.titleZh}`}
                 aria-pressed={activeIndex === index}
               >
                 <span className={`h-2.5 w-2.5 rounded-full border transition-all duration-300 ${activeIndex === index ? 'scale-110 border-white bg-white shadow-[0_0_16px_rgba(255,255,255,0.22)]' : 'border-white/[0.2] bg-white/[0.08]'}`} />
-                <span>{item.year}</span>
+                <span className="flex flex-col items-start leading-tight">
+                  {item.programLabel ? `${item.year} ` : item.year}
+                  {item.programLabel && <span className="text-[9px] tracking-[0.08em]">{item.programLabel}</span>}
+                </span>
               </button>
             ))}
           </div>
         </nav>
       </div>
 
-      <div className="-mt-[100svh]" aria-hidden="true">
+      <div className="honor-steps -mt-[100svh]">
         {achievements.map((item, index) => (
           <div
-            key={`${item.year}-step-${index}`}
-            id={`honor-${item.year}`}
+            key={item.id}
+            id={item.id}
             ref={(el) => { stepRefs.current[index] = el; }}
-            className="h-[100svh]"
+            className="honor-step h-[100svh]"
             style={{ height: index === achievements.length - 1 ? LAST_ACHIEVEMENT_STEP_HEIGHT : DEFAULT_ACHIEVEMENT_STEP_HEIGHT }}
-          />
+          >
+            <noscript><StaticArtifactCard item={item} /></noscript>
+          </div>
         ))}
       </div>
     </section>
