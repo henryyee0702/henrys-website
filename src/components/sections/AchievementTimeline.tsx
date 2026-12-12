@@ -187,7 +187,7 @@ const HonorCopyBlock: React.FC<{
 
 const StaticArtifactCard: React.FC<{ item: Achievement }> = ({ item }) => {
   return (
-    <div className="overflow-hidden rounded-[1.5rem] border border-white/[0.08] bg-white/[0.02] p-5 md:rounded-[1.75rem] md:p-6">
+    <div className="honor-static-card overflow-hidden rounded-[1.5rem] border border-white/[0.08] bg-white/[0.02] p-5 md:rounded-[1.75rem] md:p-6">
       <div className="text-[11px] uppercase tracking-[0.28em] text-[#8A8D96]" style={{ fontFamily: '"JetBrains Mono", monospace' }}>
         {item.year}
       </div>
@@ -220,16 +220,6 @@ export const AchievementTimeline: React.FC = () => {
   const coarsePointer = useMediaQuery('(pointer: coarse)');
   const isLargeViewport = useMediaQuery('(min-width: 1024px)');
   const activeItem = achievements[activeIndex];
-
-  useIsomorphicLayoutEffect(() => {
-    if (!reducedMotion) return;
-    // Hydration replaces the tall scroll steps with static cards. Restore the incoming link
-    // against the new layout so that a shared certificate still opens at its own heading.
-    const id = window.location.hash.slice(1);
-    if (!achievements.some((item) => item.id === id)) return;
-    const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'instant' }));
-    return () => cancelAnimationFrame(frame);
-  }, [reducedMotion]);
 
   const setActiveAchievement = (index: number) => {
     if (index < 0 || index >= achievements.length) return;
@@ -401,20 +391,6 @@ export const AchievementTimeline: React.FC = () => {
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  if (reducedMotion) {
-    return (
-      <section id="honors" className="mx-auto max-w-6xl px-5 py-20 md:px-6 md:py-24">
-        <div className="space-y-6">
-          {achievements.map((item) => (
-            <div key={item.id} id={item.id} className="scroll-mt-24">
-              <StaticArtifactCard item={item} />
-            </div>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
   return (
     <section id="honors" ref={sectionRef} className="relative bg-[#050505]">
       <div className="sticky top-0 z-10 h-[100svh] overflow-hidden border-y border-white/[0.05] bg-[#050505]">
@@ -448,7 +424,7 @@ export const AchievementTimeline: React.FC = () => {
               ref={artifactShellRef}
               className="honor-shell relative h-full min-h-[12rem] w-full sm:min-h-[14rem] min-[1180px]:ml-auto min-[1180px]:h-[min(72svh,48rem)] min-[1180px]:max-w-[44rem] min-[1180px]:min-h-[30rem] min-[1180px]:self-center"
             >
-              <HonorArtifactPreview artifact={activeItem.artifact} />
+              {!reducedMotion && <HonorArtifactPreview artifact={activeItem.artifact} />}
             </div>
           </div>
         </div>
@@ -484,7 +460,7 @@ export const AchievementTimeline: React.FC = () => {
             className="honor-step h-[100svh]"
             style={{ height: index === achievements.length - 1 ? LAST_ACHIEVEMENT_STEP_HEIGHT : DEFAULT_ACHIEVEMENT_STEP_HEIGHT }}
           >
-            <noscript><StaticArtifactCard item={item} /></noscript>
+            <StaticArtifactCard item={item} />
           </div>
         ))}
       </div>

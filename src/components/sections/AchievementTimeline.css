@@ -6,10 +6,20 @@
   #honors .honor-view-column { padding-top: 3rem; }
 }
 
-@media (scripting: none) {
+.honor-static-card { display: none; }
+
+/* Keep shared fragment targets in their final positions before the first paint. */
+@media (scripting: none), (prefers-reduced-motion: reduce) {
   #honors > .sticky { display: none; }
-  #honors .honor-steps { max-width: 72rem; margin: 0 auto; padding: 3rem 1.25rem; }
-  #honors .honor-step { height: auto !important; margin: 1.5rem 0; scroll-margin-top: 5rem; }
+  #honors .honor-steps {
+    display: grid;
+    gap: 1.5rem;
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: clamp(3rem, 8vw, 6rem) clamp(1.25rem, 3vw, 1.5rem);
+  }
+  #honors .honor-step { height: auto !important; scroll-margin-top: 6rem; }
+  #honors .honor-static-card { display: block; }
 }
 
 /* Reserve a touch target below the viewer on narrow screens. */
