@@ -1,54 +1,95 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { Navigation } from '@/components/layout/Navigation';
+import AtlasSilhouette from '@/components/sections/AtlasSilhouette.astro';
 import { Footer } from '@/components/layout/Footer';
 import { CustomCursor } from '@/components/ui/CustomCursor';
 import { atlasPlaces, atlasItinerary, openingPin } from '@/content/atlas';
 import overview from '@/assets/atlas/earth-overview.webp?url';
+import smallOverview from '@/assets/atlas/earth-overview-small.webp?url';
 import portrait from '@/assets/about/pin-han-camera.jpg?url';
 import '@/styles/about.css';
 
 const next = atlasItinerary;
+// Both stills are rendered from the scene. Let the browser account for pixel
+// density before downloading one, then hand off to the full WebGL globe.
+const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
 ---
 <BaseLayout title="關於曾品翰 · Atlas" description="曾品翰的互動世界地圖。從台灣到馬里蘭、聖地牙哥與上海，走訪積體電路研究和影像創作的四個現場。">
+  <link slot="head" rel="preload" as="image" href={overview} imagesrcset={globeStills} imagesizes="100vw" fetchpriority="high" />
   <Navigation client:idle pathname={Astro.url.pathname} />
   <CustomCursor client:media="(pointer: fine) and (hover: hover) and (min-width: 1024px)" />
   <main class="atlas" data-atlas>
     <section id="atlas-overview" class="atlas-gallery" aria-label="互動世界地圖 · Interactive world atlas">
-      <div class="atlas-identity">
-        <h1>曾品翰<span lang="en">Pin-Han Tseng</span></h1>
-        <p>電機工程・影像創作<span lang="en">Electrical engineering &amp; filmmaking</span></p>
+      <div class="atlas-panel">
+        <div class="atlas-identity">
+          <h1>曾品翰<span lang="en">Pin-Han Tseng</span></h1>
+          <p>電機工程・影像創作<span lang="en">Electrical engineering &amp; filmmaking</span></p>
+        </div>
+        <div class="atlas-stories" aria-live="polite">
+          {atlasPlaces.map(p => (
+            <article id={`place-${p.id}`} data-story={p.id} class="atlas-story">
+              <div class="atlas-heading">
+                <p class="atlas-date">{p.date}</p>
+                <h2>{p.title.map(phrase => <b>{phrase}</b>)}<span lang="en">{p.titleEn}</span></h2>
+              </div>
+              <div class="atlas-story-detail">
+                <p class="atlas-story-copy">{p.body}<span lang="en">{p.bodyEn}</span></p>
+                <div class="atlas-story-links">
+                  <a href={p.link}>{p.action} <small lang="en">{p.actionEn}</small> ↗</a>
+                  <a class="atlas-next" href={next.indexOf(p.id) === 3 ? '#atlas-overview' : `#place-${next[next.indexOf(p.id)+1]}`} data-next={next[next.indexOf(p.id)+1] ?? 'overview'}>{p.id === 'shanghai' ? '回全景' : '下一站'} <small lang="en">{p.id === 'shanghai' ? 'Overview' : 'Next'}</small> →</a>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div hidden class="atlas-transport" data-transport>
+          <button type="button" class="atlas-tour" data-tour>
+            <i aria-hidden="true">
+              <svg viewBox="0 0 52 52" fill="none" stroke="currentColor">
+                <circle class="atlas-dial" cx="26" cy="26" r="24.5" />
+                <circle class="atlas-elapsed" cx="26" cy="26" r="24.5" pathLength="1" />
+                <path class="atlas-play" d="M22 18.5 34 26 22 33.5Z" fill="currentColor" />
+                <path class="atlas-pause" d="M22 19v14m8-14v14" stroke-width="3" />
+              </svg>
+            </i>
+            <span><span data-tour-zh>播放旅程</span><small data-tour-en lang="en">Play tour</small></span>
+          </button>
+          <div class="atlas-seek">
+            <input type="range" min="0" max="1000" step="1" value="0" aria-label="旅程進度 · Tour position" data-playhead />
+            <span class="atlas-time" aria-hidden="true" data-time>00:29</span>
+          </div>
+        </div>
         <div class="atlas-contact"><a href="https://www.linkedin.com/in/pin-han-tseng/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href="mailto:henry930702@gmail.com" aria-label="電子郵件 Email">Email ↗</a></div>
       </div>
-      <div class="atlas-stage" data-atlas-stage role="group" tabindex="0" aria-label="旋轉世界地球，使用拖曳或方向鍵。Drag or use the arrow keys to rotate the globe.">
+      <div class="atlas-stage" data-atlas-stage role="group" tabindex="0" aria-label="拖曳或按方向鍵旋轉地球與地標。Drag or use the arrow keys to rotate Earth and the landmarks.">
         <div class="atlas-flat">
           <div class="atlas-still">
-            <img src={overview} width="1800" height="1800" alt="以太平洋為中心的地球浮雕 · Relief globe centered on the Pacific" fetchpriority="high" />
+            <img src={overview} srcset={globeStills} sizes="100vw" width="1800" height="1800" alt="以太平洋為中心的地球浮雕 · Relief globe centered on the Pacific" fetchpriority="high" />
             {atlasPlaces.map(p => <a href={`#place-${p.id}`} class="atlas-static-point" data-place={p.id} style={openingPin(p)}><span>{p.zh}<small lang="en">{p.en}</small></span></a>)}
           </div>
         </div>
         {atlasPlaces.map(p => <button hidden class="atlas-marker" data-map-point={p.id} data-place={p.id}><span>{p.zh}</span><small lang="en">{p.en}</small></button>)}
-        <button hidden type="button" class="atlas-tour" data-tour><i aria-hidden="true"></i><span data-tour-zh>播放導覽</span><small data-tour-en lang="en">Play tour</small></button>
-        <span aria-hidden="true" class="atlas-gesture">拖曳旋轉 <span lang="en">Drag to rotate</span></span>
+        <button hidden type="button" class="atlas-reset" data-overview aria-label="回到全景 · Overview">
+          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.15" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18M5 6.5q7 3 14 0M5 17.5q7-3 14 0" />
+          </svg>
+          <span>全景 <small lang="en">Overview</small></span>
+        </button>
+        <span aria-hidden="true" class="atlas-gesture">
+          <svg width="27" height="18" viewBox="0 0 29 18" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M11 4C-5 6-1 14 14 14S33 6 18 4m-2 7-3 3 3 3"/><ellipse cx="14" cy="8" rx="6.5" ry="6.5" opacity=".52"/></svg>
+          拖曳旋轉 <span lang="en">Drag to rotate</span>
+        </span>
       </div>
       <nav aria-label="地點 · Locations" class="atlas-index">
-        {atlasPlaces.map(p => <a href={`#place-${p.id}`} data-place={p.id}><span>{p.zh}</span><small lang="en">{p.en}</small></a>)}
+        {atlasItinerary.map(id => {
+          const p = atlasPlaces.find(item => item.id === id)!;
+          return <a href={`#place-${id}`} data-place={id}>
+            <AtlasSilhouette id={id} />
+            <span>{p.zh}<small lang="en">{p.en}</small></span>
+          </a>;
+        })}
       </nav>
-      <button hidden type="button" class="atlas-reset" data-overview>全景 <span lang="en">Overview</span> ⤾</button>
-
-      <div class="atlas-stories" aria-live="polite">
-        {atlasPlaces.map(p => (
-          <article id={`place-${p.id}`} data-story={p.id} class="atlas-story">
-            <p class="atlas-date">{p.date}</p>
-            <h2>{p.title}<span lang="en">{p.titleEn}</span></h2>
-            <p class="atlas-story-copy">{p.body}<span lang="en">{p.bodyEn}</span></p>
-            <div class="atlas-story-links">
-              <a href={p.link}>{p.action} <small lang="en">{p.actionEn}</small> ↗</a>
-              <a class="atlas-next" href={next.indexOf(p.id) === 3 ? '#atlas-overview' : `#place-${next[next.indexOf(p.id)+1]}`} data-next={next[next.indexOf(p.id)+1] ?? 'overview'}>{p.id === 'shanghai' ? '回全景' : '下一站'} <small lang="en">{p.id === 'shanghai' ? 'Overview' : 'Next'}</small> →</a>
-            </div>
-          </article>
-        ))}
-      </div>
     </section>
     <section class="atlas-notes" aria-label="履歷與作品 · Résumé and films">
       <details><summary>履歷摘要 <span lang="en">Résumé</span></summary>
@@ -69,7 +110,7 @@ const next = atlasItinerary;
           <a href="https://www.youtube.com/watch?v=0Sv7eQJOv24" target="_blank" rel="noopener noreferrer">尋找 <span lang="en">Searching ↗</span></a>
         </div>
       </details>
-      <details class="atlas-credit"><summary>地圖資料 <span lang="en">Map credits</span></summary><p>海岸線 <span lang="en">Coastlines</span> · <a href="https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/">Natural Earth</a><br />地形與海底高程 <span lang="en">Relief and bathymetry</span> · <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/">NASA Earth Observatory / GEBCO</a></p></details>
+      <details class="atlas-credit"><summary>地圖資料 <span lang="en">Map credits</span></summary><p>海岸線 <span lang="en">Coastlines</span> · <a href="https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/">Natural Earth</a><br />地形與海底高程 <span lang="en">Relief and bathymetry</span> · <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/">NASA Earth Observatory / GEBCO</a><br />城市夜光 <span lang="en">Night lights</span> · <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">NASA Earth Observatory · Black Marble 2016, Suomi NPP VIIRS</a></p></details>
     </section>
   </main>
   <Footer />
@@ -78,17 +119,24 @@ const next = atlasItinerary;
 <script>
   import { atlasItinerary, atlasPlaces, type AtlasPlace } from '@/content/atlas';
   import type { createResumeAtlas } from '@/components/webgl/resume-atlas';
+  import { loadEarthMaps } from '@/components/webgl/atlas/maps';
   import type { TourState } from '@/components/webgl/atlas-tour';
   const atlas = document.querySelector<HTMLElement>('[data-atlas]')!;
   const stage = atlas.querySelector<HTMLElement>('[data-atlas-stage]')!;
   const reset = atlas.querySelector<HTMLButtonElement>('[data-overview]')!;
   const tourButton = atlas.querySelector<HTMLButtonElement>('[data-tour]')!;
+  const transport = atlas.querySelector<HTMLElement>('[data-transport]')!;
+  const playhead = atlas.querySelector<HTMLInputElement>('[data-playhead]')!;
+  const clock = atlas.querySelector<HTMLElement>('[data-time]')!;
   const tourZh = tourButton.querySelector<HTMLElement>('[data-tour-zh]')!;
   const tourEn = tourButton.querySelector<HTMLElement>('[data-tour-en]')!;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let viewer: Awaited<ReturnType<typeof createResumeAtlas>> | undefined;
   let selected: AtlasPlace | undefined;
   let active = true;
+  let queued = false;
+  let staticMode = false;
+  let seekTimer = 0;
   function displayPlace(id?: string) {
     selected = atlasPlaces.find(p => p.id === id);
     atlas.toggleAttribute('data-focused', !!selected);
@@ -100,21 +148,58 @@ const next = atlasItinerary;
     reset.hidden = !selected;
   }
   function show(id?: string, immediate = false) {
+    queued = false;
+    tourButton.removeAttribute('aria-busy');
+    playback('idle');
     displayPlace(id);
     viewer?.focus(selected, immediate);
   }
   function playback(state: TourState) {
+    if (state !== 'paused') atlas.removeAttribute('data-seeking');
     atlas.toggleAttribute('data-sequence',state !== 'idle');
     tourButton.dataset.state = state;
-    const names = {idle:['播放導覽','Play tour'],playing:['暫停','Pause'],paused:['繼續','Resume'],ended:['重播','Replay']};
-    const [zh,en] = reduced.matches ? ['逐站閱覽','Step through'] : names[state];
+    const names = {idle:['播放旅程','Play tour'],playing:['暫停','Pause'],paused:['繼續','Resume'],ended:['重播','Replay']};
+    const [zh,en] = reduced.matches || staticMode ? ['逐站閱覽','Step through'] : names[state];
     tourZh.textContent = zh; tourEn.textContent = en;
   }
+  function formatTime(ms: number) {
+    return '00:' + String(Math.round(ms / 1000)).padStart(2,'0');
+  }
+  function progress(time: number, duration: number) {
+    const fraction = time / duration;
+    transport.style.setProperty('--progress', String(fraction));
+    const position = Math.round(fraction * 1000);
+    if (position !== playhead.valueAsNumber) playhead.valueAsNumber = position;
+    const label = formatTime(time) + ' / ' + formatTime(duration);
+    if (label !== playhead.getAttribute('aria-valuetext')) playhead.setAttribute('aria-valuetext', label);
+    const readout = formatTime(time === 0 && tourButton.dataset.state === 'idle' ? duration : time);
+    if (clock.textContent !== readout) clock.textContent = readout;
+  }
+  playhead.addEventListener('input', () => {
+    atlas.dataset.seeking = '';
+    viewer?.seek(playhead.valueAsNumber / 1000);
+    // WebKit can send an input without a change event for a tap on the track.
+    // Coalesce long drags into a single shareable URL without replaying the caption.
+    window.clearTimeout(seekTimer);
+    seekTimer = window.setTimeout(finishSeek, 90);
+  });
+  function syncAddress() {
+    const url = new URL(location.href);
+    url.hash = selected ? 'place-' + selected.id : '';
+    if (url.href !== location.href) history.replaceState(null,'',url);
+  }
+  function finishSeek() {
+    if (!seekTimer) return;
+    window.clearTimeout(seekTimer);
+    seekTimer = 0;
+    syncAddress();
+  }
+  playhead.addEventListener('change', finishSeek);
+  playhead.addEventListener('pointercancel', finishSeek);
+  playhead.addEventListener('blur', finishSeek);
   function cue(place?: AtlasPlace) {
     displayPlace(place?.id);
-    const url = new URL(location.href);
-    url.hash = place ? 'place-' + place.id : '';
-    if (url.href !== location.href) history.replaceState(null,'',url);
+    if (!atlas.hasAttribute('data-seeking')) syncAddress();
   }
   function frameGallery() {
     if (window.scrollY > 1) window.scrollTo({top:0, behavior: reduced.matches ? 'instant' : 'smooth'});
@@ -127,9 +212,14 @@ const next = atlasItinerary;
     frameGallery();
   }
   tourButton.addEventListener('click', () => {
-    if (reduced.matches) {
+    if (reduced.matches || staticMode) {
       const current = selected ? atlasItinerary.indexOf(selected.id) : -1;
       navigate(atlasItinerary[current + 1]);
+    } else if (!stage.hasAttribute('data-ready')) {
+      queued = !queued;
+      tourButton.setAttribute('aria-busy', String(queued));
+      tourZh.textContent = queued ? '載入場景' : '播放旅程';
+      tourEn.textContent = queued ? 'Loading' : 'Play tour';
     } else {
       viewer?.toggleTour();
       frameGallery();
@@ -153,8 +243,10 @@ const next = atlasItinerary;
     }
   });
   window.addEventListener('popstate',readLink);
-  atlas.addEventListener('keydown', event => {
-    if ((event.key === 'Escape' && (selected || atlas.hasAttribute('data-sequence'))) || (event.key === 'Home' && event.target === stage)) {
+  window.addEventListener('keydown', event => {
+    // WebKit leaves focus on the document after tapping a playback button.
+    if (event.defaultPrevented || !(event.target instanceof Node) || (event.target !== document.body && !atlas.contains(event.target))) return;
+    if ((event.key === 'Escape' && (!reset.hidden || atlas.hasAttribute('data-sequence'))) || (event.key === 'Home' && event.target === stage)) {
       event.preventDefault();
       navigate();
       stage.focus({preventScroll:true});
@@ -162,25 +254,42 @@ const next = atlasItinerary;
   });
   readLink();
   atlas.dataset.enhanced = '';
+  transport.hidden = false;
+  playhead.disabled = true;
   window.addEventListener('pageshow', event => {
     if (selected && !event.persisted) window.scrollTo({top:0, behavior:'instant'});
   });
+  function availability(ready: boolean) {
+    if (!active) return;
+    staticMode = !ready;
+    stage.toggleAttribute('data-ready', ready);
+    stage.tabIndex = ready ? 0 : -1;
+    atlas.toggleAttribute('data-static', !ready);
+    playhead.disabled = !ready;
+    tourButton.removeAttribute('aria-busy');
+    playback('idle');
+    if (queued) {
+      queued = false;
+      tourButton.click();
+    }
+  }
   async function init() {
+    if (!window.WebGL2RenderingContext) { availability(false); return; }
     try {
+      const maps = loadEarthMaps();
       const { createResumeAtlas } = await import('@/components/webgl/resume-atlas');
       if (!active) return;
-      const created = await createResumeAtlas(stage, atlasPlaces, {
-        availability(ready) {
-          if (!active) return;
-          stage.toggleAttribute('data-ready',ready);
-          tourButton.hidden = !ready;
-        },
+      const created = await createResumeAtlas(stage, atlasPlaces, maps, {
+        availability,
+        select: place => navigate(place.id),
+        rotated: () => { reset.hidden = false; },
         cue,
         playback,
+        progress,
       });
       if (!active) { created.dispose(); return; }
       viewer = created; viewer.focus(selected,true);
-    } catch { stage.removeAttribute('data-ready'); }
+    } catch { availability(false); }
   }
   const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { observer.disconnect(); void init(); } }, {rootMargin:'160px'});
   observer.observe(stage);

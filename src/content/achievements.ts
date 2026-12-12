@@ -5,26 +5,26 @@
  * years, texture URLs, artifact configs) can be maintained separately
  * from the 800+ line animation component.
  */
-import bookAwardFront from '@/assets/honors/book-award-front.webp?url';
-import runningClubFront from '@/assets/honors/running-club-front.webp?url';
-import youthFilmFront from '@/assets/honors/youth-film-award-front.webp?url';
+import type { ImageMetadata } from 'astro';
+import bookAwardFront from '@/assets/honors/book-award-front.webp';
+import runningClubFront from '@/assets/honors/running-club-front.webp';
+import youthFilmFront from '@/assets/honors/youth-film-award-front.webp';
 import youthFilmBack from '@/assets/honors/youth-film-award-back.jpg?url';
-import fulbrightFront from '@/assets/honors/fulbright-front.webp?url';
-import ucsdIsrpFront from '@/assets/honors/ucsd-isrp-front.webp?url';
+import fulbrightFront from '@/assets/honors/fulbright-front.webp';
+import ucsdIsrpFront from '@/assets/honors/ucsd-isrp-front.webp';
 import ucsdIsrpDocument from '@/assets/honors/ucsd-isrp-certificate.pdf?url';
-import shanghaiInside from '@/assets/honors/shanghai-finalist-front.webp?url';
+import shanghaiInside from '@/assets/honors/shanghai-finalist-front.webp';
 import shanghaiOutside from '@/assets/honors/shanghai-finalist-back.webp?url';
 
 export type HonorArtifactRecipe = 'book-award' | 'jogging-president' | 'micro-movie-gold' | 'fulbright-emi' | 'ucsd-isrp' | 'shanghai-finalist';
 
 export interface HonorArtifactConfig {
   recipe: HonorArtifactRecipe;
-  frontTextureUrl: string;
+  front: Pick<ImageMetadata, 'src' | 'width' | 'height'>;
   documentUrl?: string;
   backTextureUrl?: string;
   orientation: 'portrait' | 'landscape';
   accentColor: string;
-  lightColor?: string;
   initialFace?: 'front' | 'back';
   emissiveIntensity?: number;
   floatingAmplitude?: number;
@@ -52,8 +52,6 @@ export interface Achievement {
   artifact: HonorArtifactConfig;
 }
 
-const GALLERY_WARM_LIGHT = '#ffefcc';
-
 export const achievements: Achievement[] = [
   {
     id: 'honor-2022',
@@ -70,11 +68,10 @@ export const achievements: Achievement[] = [
     year: 2022,
     artifact: {
       recipe: 'book-award' as const,
-      frontTextureUrl: bookAwardFront,
+      front: bookAwardFront,
       backTextureUrl: '/honors/nsysu-emblem-back.jpg',
       orientation: 'landscape' as const,
       accentColor: '#1e3a8a',
-      lightColor: GALLERY_WARM_LIGHT,
       initialFace: 'front' as const,
       emissiveIntensity: 0.12,
       floatingAmplitude: 0.05,
@@ -100,11 +97,10 @@ export const achievements: Achievement[] = [
     year: 2024,
     artifact: {
       recipe: 'jogging-president' as const,
-      frontTextureUrl: runningClubFront,
+      front: runningClubFront,
       backTextureUrl: '/honors/nsysu-emblem-back.jpg',
       orientation: 'landscape' as const,
       accentColor: '#1e3a8a',
-      lightColor: GALLERY_WARM_LIGHT,
       initialFace: 'front' as const,
       emissiveIntensity: 0.12,
       floatingAmplitude: 0.05,
@@ -130,11 +126,10 @@ export const achievements: Achievement[] = [
     year: 2025,
     artifact: {
       recipe: 'micro-movie-gold' as const,
-      frontTextureUrl: youthFilmFront,
+      front: youthFilmFront,
       backTextureUrl: youthFilmBack,
       orientation: 'portrait' as const,
       accentColor: '#78350f',
-      lightColor: GALLERY_WARM_LIGHT,
       initialFace: 'front' as const,
       emissiveIntensity: 0.12,
       floatingAmplitude: 0.05,
@@ -161,10 +156,9 @@ export const achievements: Achievement[] = [
     year: 2026,
     artifact: {
       recipe: 'fulbright-emi' as const,
-      frontTextureUrl: fulbrightFront,
+      front: fulbrightFront,
       orientation: 'landscape' as const,
       accentColor: '#7f1d1d',
-      lightColor: GALLERY_WARM_LIGHT,
       initialFace: 'front' as const,
       emissiveIntensity: 0.12,
       floatingAmplitude: 0.05,
@@ -188,7 +182,7 @@ export const achievements: Achievement[] = [
     year: 2026,
     artifact: {
       recipe: 'ucsd-isrp' as const,
-      frontTextureUrl: ucsdIsrpFront,
+      front: ucsdIsrpFront,
       documentUrl: ucsdIsrpDocument,
       orientation: 'landscape' as const,
       accentColor: '#b77b33',
@@ -210,7 +204,7 @@ export const achievements: Achievement[] = [
     year: 2026,
     artifact: {
       recipe: 'shanghai-finalist' as const,
-      frontTextureUrl: shanghaiInside,
+      front: shanghaiInside,
       backTextureUrl: shanghaiOutside,
       orientation: 'landscape' as const,
       accentColor: '#a94737',

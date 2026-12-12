@@ -11,7 +11,9 @@ export default defineConfig({
   site: process.env.SITE_URL || 'https://pinhantseng.com',
   devToolbar: { enabled: false },
   integrations: [
-    react(),
+    // Static pages are written as a whole. Avoid splitting CJK characters
+    // between React's streamed chunks when rendering island markup.
+    react({ experimentalDisableStreaming: true }),
     sitemap({
       filter: (page) =>
         !['/series/fulbright-diary/', '/series/gre-log/', '/series/behind-the-work/'].some(

@@ -21,12 +21,15 @@ const formatYear = (year: number) => year.toString().padStart(4, '0');
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
+const yearClass = 'honor-year flex w-[4.5ch] whitespace-nowrap text-[clamp(4.65rem,14vw,11.2rem)] font-light leading-[0.88] tracking-[-0.075em] text-white tabular-nums';
+
 const RollingYearDisplay: React.FC<{ year: number }> = ({ year }) => {
   const digitRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const previousYearRef = useRef(year);
 
   useIsomorphicLayoutEffect(() => {
     const previousYear = previousYearRef.current;
+    if (previousYear === year) return;
     const previousDigits = formatYear(previousYear);
     const nextDigits = formatYear(year);
     const direction = year >= previousYear ? 'up' : 'down';
@@ -79,7 +82,7 @@ const RollingYearDisplay: React.FC<{ year: number }> = ({ year }) => {
   const yearDigits = formatYear(year).split('');
 
   return (
-    <div role="img" aria-label={String(year)} className="honor-year flex w-[4.5ch] whitespace-nowrap text-[clamp(4.65rem,14vw,11.2rem)] font-light leading-[0.88] tracking-[-0.075em] text-white tabular-nums" style={{ fontFamily: '"JetBrains Mono", monospace' }}>
+    <div role="img" aria-label={String(year)} className={yearClass} style={{ fontFamily: '"JetBrains Mono", monospace' }}>
       {yearDigits.map((digit, index) => (
         <span key={`${year}-${index}`} aria-hidden="true" className="relative inline-flex h-[0.88em] w-[1.08ch] overflow-hidden">
           <span
@@ -171,19 +174,26 @@ const countEnglishWordsForViewport = (lines: Achievement['titleEnLines'], isLarg
   return sourceLines.reduce((count, line) => count + line.split(' ').filter(Boolean).length, 0);
 };
 
-const HonorCopyBlock: React.FC<{
-  item: Achievement;
-  headingTag: React.ElementType;
-  headingClassName: string;
-  englishClassName: string;
-}> = ({ item, headingTag, headingClassName, englishClassName }) => {
+const stageClass = 'honor-stage relative z-10 mx-auto flex h-full w-full max-w-[1480px] flex-col gap-5 px-5 py-6 min-[768px]:gap-6 min-[768px]:px-8 min-[768px]:py-8 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,4.7fr)_minmax(0,5.3fr)] min-[1180px]:items-start min-[1180px]:gap-10 min-[1180px]:px-12 min-[1180px]:py-10 xl:px-14 xl:py-12';
+
+function HonorHeading({ item, copyRef }: { item: Achievement; copyRef?: React.Ref<HTMLDivElement> }) {
+  const englishClass = 'max-w-[min(100%,34rem)] text-[clamp(0.72rem,1.14vw,0.98rem)] font-medium uppercase leading-[1.5] tracking-[0.12em] text-[#727881] min-[768px]:tracking-[0.14em]';
   return (
-    <div className="space-y-4 min-[768px]:space-y-5">
-      <LineBrokenCopy ariaLabel={item.titleZh} as={headingTag} lines={item.titleZhLines} className={headingClassName} />
-      <WordBrokenCopy ariaLabel={item.titleEn} lines={item.titleEnLines} className={englishClassName} />
+    <div className="honor-copy-column flex shrink-0 flex-col justify-start pt-[4.85rem] min-[768px]:pt-[5.5rem] min-[1180px]:pt-[3.5rem] xl:pt-[4rem]">
+      <div ref={copyRef} className="honor-copy space-y-6 min-[768px]:space-y-7">
+        <RollingYearDisplay year={item.year} />
+        <div className="max-w-[min(100%,41rem)] space-y-4 min-[768px]:space-y-5 min-[1180px]:max-w-[min(100%,39rem)]">
+          <LineBrokenCopy ariaLabel={item.titleZh} as="h3" lines={item.titleZhLines} className="text-[clamp(2.05rem,5.8vw,4rem)] font-semibold leading-[0.96] tracking-[-0.05em] text-white" />
+          {copyRef ? (
+            <WordBrokenCopy ariaLabel={item.titleEn} lines={item.titleEnLines} className={englishClass} />
+          ) : (
+            <LineBrokenCopy ariaLabel={item.titleEn} as="p" lines={item.titleEnLines} className={englishClass} />
+          )}
+        </div>
+      </div>
     </div>
   );
-};
+}
 
 const StaticArtifactCard: React.FC<{ item: Achievement }> = ({ item }) => {
   return (
@@ -198,11 +208,12 @@ const StaticArtifactCard: React.FC<{ item: Achievement }> = ({ item }) => {
       </div>
 
       <div className="mt-5 overflow-hidden rounded-[1.2rem] border border-white/[0.06] bg-[#090909] p-4 md:p-6">
-        <a href={item.artifact.documentUrl ?? item.artifact.frontTextureUrl} target="_blank" rel="noopener" aria-label={`放大檢視${item.titleZh}${item.artifact.documentUrl ? ' PDF' : '原圖'}（另開視窗）`} className="block cursor-zoom-in">
-          <img src={item.artifact.frontTextureUrl} alt={item.artifact.staticImageAlt} className="aspect-[16/10] w-full object-contain" loading="lazy" />
+        <a href={item.artifact.documentUrl ?? item.artifact.front.src} target="_blank" rel="noopener" aria-label={`放大檢視${item.titleZh}${item.artifact.documentUrl ? ' PDF' : '原圖'}（另開視窗）`} className="block cursor-zoom-in">
+          {/* Match the preload and the GPU image, including on WebKit's lazy loading path. */}
+          <img crossOrigin="anonymous" src={item.artifact.front.src} alt={item.artifact.staticImageAlt} className="aspect-[16/10] w-full object-contain" loading="lazy" />
         </a>
       </div>
-      {item.artifact.recipe === 'shanghai-finalist' && <a className="mt-2 inline-flex min-h-11 items-center text-sm text-white/80 underline" href={item.artifact.backTextureUrl} target="_blank" rel="noopener">展開封面與封底 · View covers ↗</a>}
+      {item.artifact.recipe === 'shanghai-finalist' && <a className="mt-2 inline-flex min-h-11 items-center text-sm text-white/80 underline" href={item.artifact.backTextureUrl} target="_blank" rel="noopener">封面與封底 · View covers ↗</a>}
     </div>
   );
 };
@@ -214,12 +225,22 @@ export const AchievementTimeline: React.FC = () => {
   const sectionGlowRef = useRef<HTMLDivElement>(null);
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
   const activeIndexRef = useRef(0);
+  const lastReveal = useRef<number>();
   const navigationTarget = useRef<number | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [slide, setActiveIndex] = useState<number>();
+  const activeIndex = slide ?? 0;
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const coarsePointer = useMediaQuery('(pointer: coarse)');
   const isLargeViewport = useMediaQuery('(min-width: 1024px)');
   const activeItem = achievements[activeIndex];
+
+  useIsomorphicLayoutEffect(() => {
+    // Resolve the fragment before mounting the viewer so the first poster and the
+    // WebGL scene both request only the selected certificate.
+    const linked = achievements.findIndex((item) => item.id === location.hash.slice(1));
+    activeIndexRef.current = Math.max(0, linked);
+    setActiveIndex(activeIndexRef.current);
+  }, []);
 
   const setActiveAchievement = (index: number) => {
     if (index < 0 || index >= achievements.length) return;
@@ -286,7 +307,7 @@ export const AchievementTimeline: React.FC = () => {
   }, [reducedMotion]);
 
   useIsomorphicLayoutEffect(() => {
-    if (reducedMotion) return;
+    if (reducedMotion || slide === undefined) return;
 
     gsap.registerPlugin(ScrollTrigger);
 
@@ -349,9 +370,14 @@ export const AchievementTimeline: React.FC = () => {
       transformOrigin: '50% 100%',
     });
 
-    timeline
-      .fromTo(copy, { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.34, ease: 'power3.out' }, 0)
-      .fromTo(artifactShell, { y: 18, autoAlpha: 0, scale: 0.985 }, { y: 0, autoAlpha: 1, scale: 1, duration: 0.48, ease: 'power3.out' }, 0.05);
+    if (lastReveal.current !== undefined && lastReveal.current !== slide) {
+      timeline
+        .fromTo(copy, { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.34, ease: 'power3.out' }, 0)
+        .fromTo(artifactShell, { y: 18, autoAlpha: 0, scale: 0.985 }, { y: 0, autoAlpha: 1, scale: 1, duration: 0.48, ease: 'power3.out' }, 0.05);
+    } else {
+      gsap.set([copy, artifactShell], { y: 0, autoAlpha: 1, scale: 1 });
+    }
+    lastReveal.current = slide;
 
     englishWords.forEach((word, index) => {
       englishRevealTimeline.to(
@@ -380,7 +406,7 @@ export const AchievementTimeline: React.FC = () => {
       englishRevealTimeline.kill();
       timeline.kill();
     };
-  }, [activeIndex, activeItem, reducedMotion, isLargeViewport]);
+  }, [activeIndex, activeItem, reducedMotion, isLargeViewport, slide]);
 
   const goToSlide = (index: number) => {
     const target = stepRefs.current[index];
@@ -393,65 +419,55 @@ export const AchievementTimeline: React.FC = () => {
 
   return (
     <section id="honors" ref={sectionRef} className="relative bg-[#050505]">
-      <div className="sticky top-0 z-10 h-[100svh] overflow-hidden border-y border-white/[0.05] bg-[#050505]">
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.03)_0%,rgba(255,255,255,0)_20%,rgba(255,255,255,0)_80%,rgba(255,255,255,0.02)_100%)]" />
-        <div
-          ref={sectionGlowRef}
-          className={`absolute left-[6%] top-[10%] rounded-full ${coarsePointer ? 'h-[22rem] w-[22rem] opacity-[0.08] blur-[72px]' : 'h-[36rem] w-[36rem] opacity-[0.11] blur-[160px]'}`}
-          style={{ backgroundColor: activeItem.artifact.accentColor }}
-        />
-        {activeIndex === achievements.length - 1 ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[22svh] bg-[linear-gradient(180deg,transparent,#050505)]" />
-        ) : null}
+      {slide !== undefined && (
+        <div className="sticky top-0 z-10 h-[100svh] overflow-hidden border-y border-white/[0.05] bg-[#050505]">
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.03)_0%,rgba(255,255,255,0)_20%,rgba(255,255,255,0)_80%,rgba(255,255,255,0.02)_100%)]" />
+          <div
+            ref={sectionGlowRef}
+            className={`absolute left-[6%] top-[10%] rounded-full ${coarsePointer ? 'h-[22rem] w-[22rem] opacity-[0.08] blur-[72px]' : 'h-[36rem] w-[36rem] opacity-[0.11] blur-[160px]'}`}
+            style={{ backgroundColor: activeItem.artifact.accentColor }}
+          />
+          {activeIndex === achievements.length - 1 ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[22svh] bg-[linear-gradient(180deg,transparent,#050505)]" />
+          ) : null}
 
-        <div className="honor-stage relative z-10 mx-auto flex h-full w-full max-w-[1480px] flex-col gap-5 px-5 py-6 min-[768px]:gap-6 min-[768px]:px-8 min-[768px]:py-8 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,4.7fr)_minmax(0,5.3fr)] min-[1180px]:items-start min-[1180px]:gap-10 min-[1180px]:px-12 min-[1180px]:py-10 xl:px-14 xl:py-12">
-          <div className="honor-copy-column flex shrink-0 flex-col justify-start pt-[4.85rem] min-[768px]:pt-[5.5rem] min-[1180px]:pt-[3.5rem] xl:pt-[4rem]">
-            <div ref={copyRef} className="honor-copy space-y-6 min-[768px]:space-y-7">
-              <RollingYearDisplay year={activeItem.year} />
-              <div className="max-w-[min(100%,41rem)] min-[1180px]:max-w-[min(100%,39rem)]">
-                <HonorCopyBlock
-                  item={activeItem}
-                  headingTag="h3"
-                  headingClassName="text-[clamp(2.05rem,5.8vw,4rem)] font-semibold leading-[0.96] tracking-[-0.05em] text-white"
-                  englishClassName="max-w-[min(100%,34rem)] text-[clamp(0.72rem,1.14vw,0.98rem)] font-medium uppercase leading-[1.5] tracking-[0.12em] text-[#727881] min-[768px]:tracking-[0.14em]"
-                />
+          <div className={stageClass}>
+            <HonorHeading item={activeItem} copyRef={copyRef} />
+
+            <div className="honor-view-column relative min-h-0 flex-1 overflow-hidden min-[1180px]:flex-none min-[1180px]:overflow-visible min-[1180px]:pl-4">
+              <div
+                ref={artifactShellRef}
+                className="honor-shell relative h-full min-h-[12rem] w-full sm:min-h-[14rem] min-[1180px]:ml-auto min-[1180px]:h-[min(72svh,48rem)] min-[1180px]:max-w-[44rem] min-[1180px]:min-h-[30rem] min-[1180px]:self-center"
+              >
+                {!reducedMotion && <HonorArtifactPreview artifact={activeItem.artifact} />}
               </div>
             </div>
           </div>
 
-          <div className="honor-view-column relative min-h-0 flex-1 overflow-hidden min-[1180px]:flex-none min-[1180px]:overflow-visible min-[1180px]:pl-4">
-            <div
-              ref={artifactShellRef}
-              className="honor-shell relative h-full min-h-[12rem] w-full sm:min-h-[14rem] min-[1180px]:ml-auto min-[1180px]:h-[min(72svh,48rem)] min-[1180px]:max-w-[44rem] min-[1180px]:min-h-[30rem] min-[1180px]:self-center"
-            >
-              {!reducedMotion && <HonorArtifactPreview artifact={activeItem.artifact} />}
+          <nav aria-label="獎項年份 · Honors" className="honor-navigation absolute bottom-6 left-4 right-4 z-30 flex items-center gap-3 md:bottom-auto md:left-auto md:right-10 md:top-1/2 md:-translate-y-1/2 md:flex-col md:gap-4">
+            <div className="flex items-center gap-2.5 md:flex-col md:gap-3">
+              {achievements.map((item, index) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => goToSlide(index)}
+                  className={`group flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] transition-colors duration-300 ${activeIndex === index ? 'text-white' : 'text-subtle hover:text-white'}`}
+                  aria-label={`${item.year}${item.programLabel ? ' ' + item.programLabel : ''} · ${item.titleZh}`}
+                  aria-pressed={activeIndex === index}
+                >
+                  <span className={`h-2.5 w-2.5 rounded-full border transition-all duration-300 ${activeIndex === index ? 'scale-110 border-white bg-white shadow-[0_0_16px_rgba(255,255,255,0.22)]' : 'border-white/[0.2] bg-white/[0.08]'}`} />
+                  <span className="flex flex-col items-start leading-tight">
+                    {item.programLabel ? `${item.year} ` : item.year}
+                    {item.programLabel && <span className="text-[9px] tracking-[0.08em]">{item.programLabel}</span>}
+                  </span>
+                </button>
+              ))}
             </div>
-          </div>
+          </nav>
         </div>
+      )}
 
-        <nav aria-label="獎項年份 · Honors" className="honor-navigation absolute bottom-6 left-4 right-4 z-30 flex items-center gap-3 md:bottom-auto md:left-auto md:right-10 md:top-1/2 md:-translate-y-1/2 md:flex-col md:gap-4">
-          <div className="flex items-center gap-2.5 md:flex-col md:gap-3">
-            {achievements.map((item, index) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => goToSlide(index)}
-                className={`group flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] transition-colors duration-300 ${activeIndex === index ? 'text-white' : 'text-subtle hover:text-white'}`}
-                aria-label={`${item.year}${item.programLabel ? ' ' + item.programLabel : ''} · ${item.titleZh}`}
-                aria-pressed={activeIndex === index}
-              >
-                <span className={`h-2.5 w-2.5 rounded-full border transition-all duration-300 ${activeIndex === index ? 'scale-110 border-white bg-white shadow-[0_0_16px_rgba(255,255,255,0.22)]' : 'border-white/[0.2] bg-white/[0.08]'}`} />
-                <span className="flex flex-col items-start leading-tight">
-                  {item.programLabel ? `${item.year} ` : item.year}
-                  {item.programLabel && <span className="text-[9px] tracking-[0.08em]">{item.programLabel}</span>}
-                </span>
-              </button>
-            ))}
-          </div>
-        </nav>
-      </div>
-
-      <div className="honor-steps -mt-[100svh]">
+      <div className={slide === undefined ? 'honor-steps' : 'honor-steps -mt-[100svh]'}>
         {achievements.map((item, index) => (
           <div
             key={item.id}
@@ -460,6 +476,15 @@ export const AchievementTimeline: React.FC = () => {
             className="honor-step h-[100svh]"
             style={{ height: index === achievements.length - 1 ? LAST_ACHIEVEMENT_STEP_HEIGHT : DEFAULT_ACHIEVEMENT_STEP_HEIGHT }}
           >
+            {/* Fragments scroll before hydration. Give each anchor its own heading until
+                the shared, animated viewer knows which certificate was requested. */}
+            {slide === undefined && (
+              <div className="honor-initial sticky top-0 h-[100svh] overflow-hidden border-y border-transparent">
+                <div className={stageClass}>
+                  <HonorHeading item={item} />
+                </div>
+              </div>
+            )}
             <StaticArtifactCard item={item} />
           </div>
         ))}

@@ -363,14 +363,20 @@ const ArtistLiquidWord: React.FC<{
     const wrapper = wrapperRef.current;
     if (reducedMotion || !wrapper || Shader) return;
     let disposed = false;
+    let visible = false;
+    let pending = false;
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
+      visible = entry.isIntersecting;
+      if (!visible || pending) return;
+      pending = true;
       void import('@/components/webgl/HeroLiquidShader')
         .then((module) => {
-          if (!disposed) setShader(() => module.HeroLiquidShader);
+          // A swipe can carry the word out of view before Three has arrived.
+          // Keep observing it so returning to the reel still starts the effect.
+          if (!disposed && visible) setShader(() => module.HeroLiquidShader);
         })
-        .catch(() => { /* Keep the original text readable if WebGL cannot load. */ });
+        .catch(() => { /* Keep the original text readable if WebGL cannot load. */ })
+        .finally(() => { pending = false; });
     }, { rootMargin: '96px 0px' });
     observer.observe(wrapper);
     return () => {

@@ -58,3 +58,15 @@
   background:linear-gradient(90deg,#977f5280,#ffe1a7,#977f5280);
 }
 .site-navigation > a:first-child .site-route-light { left:0; bottom:-5px; transform:none; }
+
+/* Keep all three destinations in view, even at 320 CSS pixels. */
+@media (max-width: 389px) {
+  .site-navigation { padding-inline:.625rem; gap:.375rem; }
+  .site-navigation > div { flex-shrink:0; }
+  .site-navigation > a > span:last-child { letter-spacing:.08em; font-size:.57rem; }
+}
+@media (max-width: 351px) {
+  .site-navigation > div a { padding-inline:.32rem; }
+  .site-navigation > div a > span:last-child { font-size:.56rem; letter-spacing:.08em; }
+  .site-navigation > div button { min-width:26px; }
+}

@@ -1,0 +1,27 @@
+---
+import type { AtlasPlace } from '@/content/atlas';
+
+interface Props { id: AtlasPlace['id'] }
+const { id } = Astro.props;
+---
+<svg class="atlas-icon" viewBox="0 0 82 62" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+  {id === 'taiwan' && <>
+    <path d="M5 53h72M10 56h27m7 0h23M21 60h34M25 53v-7h32v7M27 46V24l4 2h4V9l3 1h6l3-1v17h4l4-2v22M38 46V32h6v14M41 2v5m-3 3 3-4 3 4" />
+    <path opacity=".67" d="M30 27v18m3-17v17m2-19v5m3-18v15m6-15v15m3-2v5m2-3v17m3-18v18M25 49h32M38 16h6m-6 6h6M10 53V38h7v15m0-7h6v7m36-2 3-14 4 13m-6-8 9-3 5-3m-1 1v8m-5-5 2 13M58 34l4 3 12-1" />
+  </>}
+  {id === 'maryland' && <>
+    <path d="M7 54h68M14 57h54m-48 3h42M17 53v-4h48v4M15 31l26-11 26 11H15Zm3 0v3h46v-3M34 23v-6h14v6m-12-6v-6h10v6m-8-6 3-9 3 9M21 35v14m3-14v14m8-14v14m3-14v14m12-14v14m3-14v14m8-14v14m3-14v14M38 49v-8h6v8" />
+    <path opacity=".6" d="M26 46v-8h4v8m22 0v-8h4v8M7 54v-8c-8-11 8-13 6-3-1 4-6 3-6 3m68 8v-8c9-12-9-13-6-3 1 4 6 3 6 3" />
+    <circle cx="41" cy="26" r="1.8" /><circle cx="41" cy="14" r="1.35" />
+  </>}
+  {id === 'san-diego' && <>
+    <path d="M5 53h72M13 56h56m-43 3h30M23 16h36v6H23zM15 22h52v6H15zM6 28h70v6H6zM15 34h52v5H15zM23 39h36v5H23zM34 16v-3h14v3M8 34l15 11v8m50-19L59 45v8M25 44v9m32-9v9M34 44v9m14-9v9" />
+    <path opacity=".6" d="M10 31h62M19 25h44M27 19h28M19 36h44M27 41h28M37 53v-6h8v6" />
+    {Array.from({ length: 9 }, (_, i) => <path d={'M'+(13 + 7 * i)+' 28v6'} opacity=".6"/>)}
+  </>}
+  {id === 'shanghai' && <>
+    <path d="M4 53h74M7 56h18m5 0h41m-50 3h33M9 53l7-11m4 0 7 11M16 32V22m4 0v10m-2-18V5M12 37h12m-10-19h8M28 53V31l2-12h8l2 12v22M31 30l1-9h4l1 9zM42 53V33h2v-6h2v-5h2v-4m0 4h2v5h2v6h2v20M56 53c2-14 1-30 5-47 2 3 6 4 9 3-3 13 2 31 1 44" />
+    <path opacity=".62" d="M16 26h4m-4 3h4M32 34v18m4-18v18m9-16h6m-6 5h6m-6 5h6M61 9q8 6 9 39M68 9q-8 21-8 42M59 25l10 1M58 36l12 1M58 44l12 1" />
+    <circle cx="18" cy="18" r="4" /><circle cx="18" cy="37" r="6" />
+  </>}
+</svg>

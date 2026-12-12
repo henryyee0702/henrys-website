@@ -351,10 +351,10 @@ const createPaperBackMaterial = (color = 0xfdfdfd) =>
   });
 
 export function createHonorMesh(artifact: HonorArtifactConfig, front: THREE.Texture, back?: THREE.Texture) {
-  const image = front.image as HTMLImageElement;
-  const scale = 2.8 / Math.max(image.naturalWidth, image.naturalHeight);
+  const image = artifact.front;
+  const scale = 2.8 / Math.max(image.width, image.height);
   const booklet = artifact.recipe === 'shanghai-finalist';
-  const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+  const width = image.width * scale, height = image.height * scale;
   const geometry = booklet ? createBookletGeometry(width, height) : new THREE.BoxGeometry(width, height, 0.025);
   // BoxGeometry lays out the four thin edges first, followed by the front and back.
   if (!booklet) {

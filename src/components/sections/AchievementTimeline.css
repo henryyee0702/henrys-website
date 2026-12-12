@@ -8,9 +8,39 @@
 
 .honor-static-card { display: none; }
 
+/* Show the right half of the exterior scan in the first camera pose. */
+.honor-shell { container-type: size; }
+.honor-cover {
+  width: min(56cqw, 45.5cqh);
+  aspect-ratio: 800 / 1132;
+  overflow: hidden;
+  transform: perspective(121cqh) rotateX(-2.86deg) rotateY(-9deg);
+}
+.honor-cover img { width: 200%; max-width: none; height: 100%; transform: translateX(-50%); }
+.honor-drag-hint { transition: opacity .26s ease; }
+.honor-shell [data-unfolding] ~ .honor-drag-hint { opacity: 0; }
+
+/* Keep the instruction out of the printed area, even on a sideways phone. */
+@container (height < 434px) or (width < 404px) {
+  .honor-shell .honor-drag-hint { bottom: .55rem; left: .85rem; right: .85rem; }
+  .honor-shell .honor-drag-hint > div {
+    flex-direction: row;
+    gap: .45rem;
+    padding: 0;
+    border: none;
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  .honor-drag-hint span:last-child { letter-spacing: .11em; }
+}
+@container (width < 305px) {
+  .honor-shell .honor-drag-hint { justify-content: flex-start; }
+}
+
 /* Keep shared fragment targets in their final positions before the first paint. */
 @media (scripting: none), (prefers-reduced-motion: reduce) {
-  #honors > .sticky { display: none; }
+  #honors > .sticky, #honors .honor-initial { display: none; }
   #honors .honor-steps {
     display: grid;
     gap: 1.5rem;
@@ -89,15 +119,3 @@
   #honors .honor-stage { padding-bottom: calc(3rem + env(safe-area-inset-bottom)); }
   #honors .honor-copy-column { padding-bottom: 0; }
 }
-.honor-light {
-  position:absolute; z-index:20; top:.75rem; right:.75rem;
-  min-height:44px; display:inline-flex; align-items:center; gap:.35rem;
-  padding:0 .8rem; border:1px solid #676052; border-radius:2rem;
-  color:#d7d3c9; background:#0a0a09e8; font-size:.72rem;
-}
-.honor-light i {
-  width:.65rem; height:.65rem; border:1px solid #dbc395; border-radius:50%;
-  background:linear-gradient(120deg,#e2c58d 45%,#302a22 53%);
-}
-.honor-light span { font-size:.64rem; }
-.honor-light[aria-pressed="true"] { color:#ffe4b2; background:#352a19; border-color:#c59e5c; }

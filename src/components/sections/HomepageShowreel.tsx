@@ -41,16 +41,15 @@ export const HomepageShowreel: React.FC = () => {
         <div data-homepage-showreel-frame className="relative aspect-video w-full shrink-0 max-w-[var(--showreel-frame-max-width)] overflow-hidden bg-black motion-reduce:hidden">
           <video
             data-homepage-showreel-video
+            data-mobile-src={HOMEPAGE_SHOWREEL_VIDEO_MOBILE_SRC}
+            data-desktop-src={HOMEPAGE_SHOWREEL_VIDEO_DESKTOP_SRC}
             poster={HOMEPAGE_SHOWREEL_POSTER_SRC}
             muted
             loop
             playsInline
             preload="none"
             className="block h-full w-full object-cover object-center"
-          >
-            <source media="(max-width: 767px)" data-src={HOMEPAGE_SHOWREEL_VIDEO_MOBILE_SRC} type="video/mp4" />
-            <source data-src={HOMEPAGE_SHOWREEL_VIDEO_DESKTOP_SRC} type="video/mp4" />
-          </video>
+          />
         </div>
 
         <div

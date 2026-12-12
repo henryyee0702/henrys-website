@@ -9,10 +9,37 @@ import { HomepageShowreel, HOMEPAGE_SHOWREEL_POSTER_SRC } from '@/components/sec
 import { HonorsHero } from '@/components/sections/HonorsHero';
 import { AchievementTimeline } from '@/components/sections/AchievementTimeline';
 import { FulbrightGalaxy } from '@/components/sections/FulbrightGalaxy';
+import { achievements } from '@/content/achievements';
+
+const artwork = Object.fromEntries(achievements.map(({ id, artifact }) => [
+  id, [artifact.front.src, artifact.backTextureUrl].filter(Boolean),
+]));
 ---
 
 <BaseLayout>
-  <link slot="head" rel="preload" as="image" href={HOMEPAGE_SHOWREEL_POSTER_SRC} />
+  <Fragment slot="head">
+    <link rel="preload" as="image" href={HOMEPAGE_SHOWREEL_POSTER_SRC} />
+    <script is:inline define:vars={{ artwork }}>
+      // Start the requested print while Astro and the renderer are still loading.
+      const target = location.hash.slice(1);
+      const direct = Array.isArray(artwork[target]);
+      const nearby = !target && matchMedia('(pointer: coarse) and (max-width: 1024px)').matches;
+      function preloadArtwork() {
+        if (navigator.connection?.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        for (const url of artwork[direct ? target : 'honor-2022']) {
+          // An image request shares WebKit's cache with the lazy fallback.
+          // A preload link here can transfer the same front scan twice.
+          const image = new Image();
+          image.crossOrigin = 'anonymous';
+          image.decoding = 'async';
+          image.fetchPriority = 'low';
+          image.src = url;
+        }
+      }
+      if (direct) preloadArtwork();
+      else if (nearby) document.addEventListener('DOMContentLoaded', preloadArtwork, { once: true });
+    </script>
+  </Fragment>
   <CustomCursor client:media="(pointer: fine) and (hover: hover) and (min-width: 1024px)" />
   <NoiseOverlay />
   <Navigation client:idle pathname={Astro.url.pathname} />
@@ -24,7 +51,7 @@ import { FulbrightGalaxy } from '@/components/sections/FulbrightGalaxy';
 
     <HonorsHero client:visible />
 
-    <AchievementTimeline client:visible={{ rootMargin: '160px' }} />
+    <AchievementTimeline client:visible={{ rootMargin: '560px' }} />
 
     <FulbrightGalaxy client:visible={{ rootMargin: '400px' }} />
 
@@ -33,22 +60,30 @@ import { FulbrightGalaxy } from '@/components/sections/FulbrightGalaxy';
   <script>
     const showreelVideo = document.querySelector<HTMLVideoElement>('[data-homepage-showreel-video]');
 
+    if (location.hash.startsWith('#honor-') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      void import('@/components/webgl/honor-artifact-scene').catch(() => {});
+    }
+
     if (showreelVideo) {
       let isVisible = !('IntersectionObserver' in window);
-      let sourcesLoaded = false;
       const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
       const syncPlayback = () => {
         if (document.hidden || !isVisible || prefersReducedMotion.matches) {
           showreelVideo.pause();
+          // A fast swipe past the reel should release bandwidth for the full-resolution scans.
+          if (!isVisible && showreelVideo.hasAttribute('src') && showreelVideo.networkState === HTMLMediaElement.NETWORK_LOADING
+            && showreelVideo.currentTime < 1) {
+            showreelVideo.removeAttribute('src');
+            showreelVideo.load();
+          }
           return;
         }
 
-        if (!sourcesLoaded) {
-          showreelVideo.querySelectorAll<HTMLSourceElement>('source[data-src]').forEach((source) => {
-            source.src = source.dataset.src!;
-          });
-          sourcesLoaded = true;
-          showreelVideo.load();
+        if (!showreelVideo.hasAttribute('src')) {
+          const { mobileSrc, desktopSrc } = showreelVideo.dataset;
+          const src = matchMedia('(max-width: 767px)').matches ? mobileSrc : desktopSrc;
+          if (!src) return;
+          showreelVideo.src = src;
         }
         void showreelVideo.play().catch(() => {});
       };

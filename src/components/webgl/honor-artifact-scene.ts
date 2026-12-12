@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import type { HonorArtifactConfig } from '@/content/achievements';
-import { IdleTracker } from '@/lib/adaptive-render';
 import { createHonorMesh } from './honor-artifact-materials';
-import { foldBooklet } from './honor-booklet';
+import { presentBooklet } from './honor-booklet';
 
 export function createHonorScene(mount: HTMLDivElement, onContextChange: (available: boolean) => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -47,52 +46,94 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   macro.add(micro);
   scene.add(plane, macro);
 
-  const loader = new THREE.TextureLoader();
-  const textures = new Map<string, Promise<THREE.Texture>>();
-  const meshes = new Map<HonorArtifactConfig, ReturnType<typeof createHonorMesh>>();
+  type Print = { texture: THREE.Texture; ready: Promise<void> };
+  type Exhibit = { mesh: ReturnType<typeof createHonorMesh>; ready: Promise<unknown> };
+  const textures = new Map<string, Print>();
+  const meshes = new Map<HonorArtifactConfig, Exhibit>();
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const target = new THREE.Vector2();
+  const rotation = new THREE.Vector2();
   const offset = new THREE.Vector2();
   const lastPoint = new THREE.Vector2();
-  const idle = new IdleTracker();
+  let lastActivity = performance.now();
   let selected: HonorArtifactConfig | undefined;
   let active: HonorArtifactConfig | undefined;
+  let firstFrame: (() => void) | undefined;
   let pointerId: number | null = null;
   let disposed = false;
   let visible = false;
   let contextLost = false;
+  let restoring = false;
   let raf = 0;
-  let timer = 0;
   let lastFrame = 0;
   let elapsed = 0;
-  let hinge = .13;
-  let hingeTarget = .13;
-  let raking = false;
-  let lightMix = 0;
+  let centerVisible = false;
+  let restingDistance = 0;
+  let opening: { mesh: Exhibit['mesh']; seconds: number } | undefined;
 
-  function textureFor(url: string) {
+  function textureFor(url: string, uploadEarly: boolean, poster?: HTMLImageElement | null) {
     const cached = textures.get(url);
     if (cached) return cached;
-    const pending = loader.loadAsync(url).then((texture) => {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = anisotropy;
-      return texture;
+    const image = poster ?? new Image();
+    if (!poster) {
+      image.crossOrigin = 'anonymous';
+      image.decoding = 'async';
+      image.src = url;
+    }
+    const texture = new THREE.Texture(image);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = anisotropy;
+    const ready = image.decode().then(() => {
+      if (disposed) return;
+      texture.needsUpdate = true;
+      // Upload the two faces independently as they decode. The first visible
+      // render no longer has to upload both scans and generate their mipmaps.
+      if (uploadEarly && !contextLost && !document.hidden) renderer.initTexture(texture);
     }).catch((error) => {
       textures.delete(url);
+      texture.dispose();
       throw error;
     });
-    textures.set(url, pending);
-    return pending;
+    const print = { texture, ready };
+    textures.set(url, print);
+    return print;
+  }
+
+  function disposeMesh(mesh: Exhibit['mesh']) {
+    mesh.geometry.dispose();
+    mesh.material.forEach((material) => material.dispose());
+  }
+
+  function prepare(artifact: HonorArtifactConfig, poster: HTMLImageElement | null) {
+    const cached = meshes.get(artifact);
+    if (cached) return cached;
+    const cover = artifact.recipe === 'shanghai-finalist';
+    const front = textureFor(artifact.front.src, !!artifact.backTextureUrl, cover ? null : poster);
+    const back = artifact.backTextureUrl ? textureFor(artifact.backTextureUrl, true, cover ? poster : null) : undefined;
+    const mesh = createHonorMesh(artifact, front.texture, back?.texture);
+    // The build supplies the original dimensions. Compile the actual materials
+    // while the browser downloads and decodes both full-resolution faces.
+    const ready = Promise.all([front.ready, back?.ready]).catch(error => {
+      if (!disposed) disposeMesh(mesh);
+      meshes.delete(artifact);
+      throw error;
+    });
+    if (!meshes.size) renderer.compile(plane, camera, scene);
+    renderer.compile(mesh, camera, scene);
+    const exhibit = { mesh, ready };
+    meshes.set(artifact, exhibit);
+    return exhibit;
   }
 
   function updateCamera() {
     if (!active) return;
     const portrait = active.orientation === 'portrait';
-    const mesh = meshes.get(active);
+    const mesh = meshes.get(active)?.mesh;
     if (!mesh) return;
     const halfWidth = mesh.geometry.parameters.width * mesh.scale.x / 2;
     const fitWidth = halfWidth * 1.08 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-    camera.position.z = Math.max(active.cameraDistance ?? (portrait ? 5.2 : 4.5), fitWidth);
+    restingDistance = Math.max(active.cameraDistance ?? (portrait ? 5.2 : 4.5), fitWidth);
+    camera.position.z = restingDistance;
     camera.updateProjectionMatrix();
   }
 
@@ -115,21 +156,16 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   }
 
   function scheduleFrame() {
-    clearTimeout(timer);
-    timer = 0;
     if (!raf && canDraw()) raf = requestAnimationFrame(draw);
   }
 
   function stop() {
     cancelAnimationFrame(raf);
-    clearTimeout(timer);
-    timer = raf = lastFrame = 0;
+    raf = lastFrame = 0;
   }
 
   function wake() {
-    idle.ping();
-    clearTimeout(timer);
-    timer = 0;
+    lastActivity = performance.now();
     scheduleFrame();
   }
 
@@ -138,36 +174,42 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
     if (!canDraw() || !active) return;
     const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 1 / 60;
     lastFrame = now;
-    elapsed += dt;
+    const idleTime = now - lastActivity;
+    // Settle at display cadence instead of alternating a timer and a refresh tick.
+    const motion = 1 - THREE.MathUtils.smootherstep(idleTime, 3500, 5500);
+    elapsed += dt * motion;
     const ease = 1 - Math.pow(0.9, dt * 60);
+    const follow = 1 - Math.exp(-dt * (pointerId === null ? 13 : 39));
     const lightEase = 1 - Math.pow(0.92, dt * 60);
-    if (active.recipe === 'shanghai-finalist' && Math.abs(hingeTarget - hinge) > .0001) {
-      hinge += (hingeTarget - hinge) * ease;
-      const booklet = meshes.get(active);
-      if (booklet) {
-        foldBooklet(booklet.geometry, hinge);
-        booklet.position.z = -Math.sin(hinge) * booklet.geometry.parameters.width / 4;
+    rotation.lerp(target, follow);
+    macro.rotation.set(rotation.x, rotation.y, 0);
+    if (opening) {
+      // A preload or a sliver entering the viewport must not spend the reveal.
+      if (!firstFrame && centerVisible) opening.seconds += dt;
+      const shot = presentBooklet(opening.mesh, opening.seconds);
+      macro.position.x = shot.pan;
+      macro.rotation.y += shot.yaw;
+      camera.position.z = restingDistance * shot.distance;
+      if (shot.complete) {
+        opening = undefined;
+        mount.removeAttribute('data-unfolding');
       }
     }
-    macro.rotation.x += (target.x - macro.rotation.x) * ease;
-    macro.rotation.y += (target.y - macro.rotation.y) * ease;
     micro.rotation.x += (offset.y * 0.15 - micro.rotation.x) * ease;
     micro.rotation.y += (offset.x * 0.15 - micro.rotation.y) * ease;
     const wave = Math.sin(elapsed * 1.5);
     micro.position.y = wave * (active.floatingAmplitude ?? 0.05);
-    lightMix = THREE.MathUtils.lerp(lightMix, raking ? 1 : 0, lightEase);
-    main.position.set(3 - 7.6 * lightMix, 2 - 1.35 * lightMix, 4 - 2.1 * lightMix);
-    hemi.intensity = .6 - .12 * lightMix;
-    warm.intensity = .4 + .36 * lightMix;
-    foil.position.x += (wave * 1.5 + offset.x * 3 - 2.7 * lightMix - foil.position.x) * lightEase;
-    foil.position.y += (Math.cos(elapsed) + offset.y * 3 + .45 * lightMix - foil.position.y) * lightEase;
-    foil.position.z = 3.5 - 1.8 * lightMix;
+    foil.position.x += (wave * 1.5 + offset.x * 3 - foil.position.x) * lightEase;
+    foil.position.y += (Math.cos(elapsed) + offset.y * 3 - foil.position.y) * lightEase;
     renderer.render(scene, camera);
-    if (idle.idle) {
-      timer = window.setTimeout(scheduleFrame, 25);
-    } else {
-      scheduleFrame();
+    if (restoring) {
+      restoring = false;
+      onContextChange(true);
     }
+    firstFrame?.();
+    firstFrame = undefined;
+    if (motion > 0 || (opening && centerVisible)) scheduleFrame();
+    else lastFrame = 0;
   }
 
   function pointerDown(event: PointerEvent) {
@@ -207,7 +249,7 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   }
 
   function syncVisibility() {
-    if (canDraw()) scheduleFrame();
+    if (canDraw()) wake();
     else stop();
   }
 
@@ -219,15 +261,16 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   }
   function restored() {
     contextLost = false;
+    restoring = true;
     resize();
-    onContextChange(true);
     wake();
   }
 
   const intersection = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
+    centerVisible = entry.intersectionRatio >= .55;
     syncVisibility();
-  });
+  }, { threshold: [0, .55] });
   intersection.observe(mount);
   const observer = new ResizeObserver(resize);
   observer.observe(mount);
@@ -244,35 +287,20 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   mount.addEventListener('keydown', keyDown);
 
   return {
-    setRakingLight(enabled: boolean) { raking = enabled; wake(); },
-    setClosed(closed: boolean) {
-      if (active?.recipe !== 'shanghai-finalist') return;
-      hingeTarget = closed ? 1.52 : .13;
-      target.y = closed ? 1.42 : active.baseRotationY ?? -.10;
-      wake();
-    },
-    async show(artifact: HonorArtifactConfig) {
+    async show(artifact: HonorArtifactConfig, poster: HTMLImageElement | null, onPresent: () => void) {
       selected = artifact;
-      let mesh = meshes.get(artifact);
-      if (!mesh) {
-        const [front, back] = await Promise.all([
-          textureFor(artifact.frontTextureUrl),
-          artifact.backTextureUrl ? textureFor(artifact.backTextureUrl) : undefined,
-        ]);
-        if (disposed || selected !== artifact) return;
-        mesh = meshes.get(artifact) ?? createHonorMesh(artifact, front, back);
-        meshes.set(artifact, mesh);
-      }
+      const { mesh, ready } = prepare(artifact, poster);
+      await ready;
+      if (disposed || selected !== artifact) return;
+      firstFrame = onPresent;
       micro.clear();
       micro.add(mesh);
       active = artifact;
-      if (artifact.recipe === 'shanghai-finalist') {
-        hinge = hingeTarget = .13;
-        foldBooklet(mesh.geometry, hinge);
-        mesh.position.z = -Math.sin(hinge) * mesh.geometry.parameters.width / 4;
-      }
+      opening = artifact.recipe === 'shanghai-finalist' ? { mesh, seconds: 0 } : undefined;
+      mount.toggleAttribute('data-unfolding', !!opening);
+      macro.position.x = 0;
       target.set(artifact.baseRotationX ?? 0.05, artifact.baseRotationY ?? (artifact.initialFace === 'back' ? Math.PI : 0));
-      macro.rotation.set(target.x, target.y, 0);
+      rotation.copy(target);
       micro.rotation.set(0, 0, 0);
       micro.position.set(0, 0, 0);
       offset.set(0, 0);
@@ -294,12 +322,9 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
       mount.removeEventListener('keydown', keyDown);
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
-      for (const mesh of meshes.values()) {
-        mesh.geometry.dispose();
-        mesh.material.forEach((material) => material.dispose());
-      }
-      // A download can finish after the viewer unmounts.
-      for (const texture of textures.values()) void texture.then((value) => value.dispose(), () => {});
+      firstFrame = undefined;
+      for (const { mesh } of meshes.values()) disposeMesh(mesh);
+      for (const { texture } of textures.values()) texture.dispose();
       plane.geometry.dispose();
       plane.material.dispose();
       main.shadow.dispose();
