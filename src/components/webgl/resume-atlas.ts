@@ -13,6 +13,7 @@ type AtlasEvents = {
   playback: (state: TourState) => void;
   progress: (time: number, total: number) => void;
   select: (place: AtlasPlace) => void;
+  film: (place: AtlasPlace) => void;
   rotated: () => void;
   takeControl: () => void;
 };
@@ -70,7 +71,11 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   let playback: TourState = 'idle';
   let width = 1, height = 1, half = 1, frame = 0, mouseX = 0, mouseY = 0;
   let visible = true, lost = false, disposed = false, presented = false;
-  let pointer: { id: number; x: number; y: number; moving: boolean } | undefined;
+  let pointer: { id: number; x: number; y: number; moving: boolean; braking: boolean } | undefined;
+  let exposure: {
+    screen: HTMLElement; start: number; opened: number; progress: number; end?: () => void;
+    source: GlobeView; shot: GlobeView; move?: Animation;
+  } | undefined;
   let handledTap = -Infinity;
   function releaseScene() {
     const geometries = new Set<THREE.BufferGeometry>();
@@ -97,12 +102,12 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   let warmup = 0;
   function prime() {
     warmup = 0;
-    if (disposed || lost || !visible || document.hidden || reduced.matches || cut || tour || pointer || spin.moving) return;
+    if (disposed || lost || !visible || document.hidden || exposure || reduced.matches || cut || tour || pointer || spin.moving) return;
     miniature.prime();
   }
 
   function requestDraw() {
-    if (!frame && visible && !lost && !disposed && !document.hidden) frame = requestAnimationFrame(draw);
+    if (!frame && (visible || exposure) && !lost && !disposed && !document.hidden) frame = requestAnimationFrame(draw);
   }
   function setPlayback(state: TourState) {
     if (playback === state) return;
@@ -220,9 +225,85 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
     else view.descent = amount < .5 ? from.descent * (1 - ease(amount, 0, .5)) : to.descent * ease(amount, .5, 1);
   }
 
+  // Borrow the same GL context, lights and geometry for the overhead shot.
+  // The geographic playhead and the user's last rotation stay untouched.
+  function showFilm(place: AtlasPlace, screen: HTMLElement, grid: string, ink: string) {
+    if (lost || disposed || !presented || exposure) return;
+    pauseTour();
+    pointer = undefined;
+    const source = view.subject === place && view.descent > .74 ? { ...view } : pose(place);
+    const shot = pose(place, source.lon);
+    miniature.setFilm(place.id, grid, ink);
+    const before = stage.getBoundingClientRect(), after = screen.getBoundingClientRect();
+    const start = performance.now();
+    exposure = { screen, source, shot, start, opened: start, progress: 0 };
+    screen.append(canvas);
+    observer.observe(screen);
+    if (!reduced.matches && after.width > 0 && view.subject === place && view.descent > .74) {
+      const x = before.left + before.width / 2 - after.left - after.width / 2;
+      const y = before.top + before.height / 2 - after.top - after.height / 2;
+      const scale = Math.min(before.width, before.height) / after.width;
+      exposure.move = canvas.animate([
+        { transform: `translate(${x}px,${y}px) scale(${scale})` },
+        { transform: 'none' },
+      ], { duration: 620, easing: 'cubic-bezier(.4,0,.16,1)' });
+    }
+    resize();
+  }
+
+  function releaseFilm() {
+    if (!exposure) return;
+    const { screen, end, move, opened } = exposure;
+    exposure = undefined;
+    move?.cancel();
+    observer.unobserve(screen);
+    miniature.clearFilm();
+    stage.prepend(canvas);
+    const elapsed = performance.now() - opened;
+    if (cut) cut.start += elapsed;
+    if (handoff) handoff.start += elapsed;
+    resize();
+    end?.();
+  }
+
+  function hideFilm(done: () => void, immediate = false) {
+    if (!exposure) { done(); return; }
+    if (!exposure.end) {
+      exposure.end = done;
+      exposure.start = performance.now() - (1 - exposure.progress) * 720;
+      if (exposure.move && !immediate && !reduced.matches) {
+        const move = exposure.move;
+        move.pause();
+        move.currentTime = Math.min(620, exposure.progress * 1480);
+      }
+    }
+    if (immediate || lost || reduced.matches || document.hidden) releaseFilm();
+    else requestDraw();
+  }
+
+  function drawFilm(film: NonNullable<typeof exposure>, now: number) {
+    const { source, shot, end } = film;
+    const t = reduced.matches ? (end ? 0 : 1) : clamp(end ? 1 - (now - film.start) / 720 : (now - film.start) / 1480, 0, 1);
+    film.progress = t;
+    if (end && !t) { releaseFilm(); return; }
+    if (end && film.move) film.move.currentTime = Math.min(620, t * 1480);
+    const orbit = ease(t, 0, .94);
+    const { lerp } = THREE.MathUtils;
+    // Unwind only the shortest remaining angle, even after several spins.
+    shot.yaw = Math.atan2(Math.sin(source.yaw), Math.cos(source.yaw)) * (1 - orbit);
+    shot.pitch = lerp(source.pitch, Math.PI / 2 - .00001, orbit);
+    shot.zoom = lerp(source.zoom, 2.54, orbit);
+    shot.descent = lerp(source.descent, 1, ease(t, 0, .18));
+    render(shot, t);
+    film.screen.toggleAttribute('data-scannable', t === 1);
+    if (end || t < 1) requestDraw();
+  }
+
   function draw(time: number) {
     frame = 0;
-    if (disposed || lost || !visible || document.hidden) return;
+    if (disposed || lost || document.hidden) return;
+    if (exposure) { drawFilm(exposure, time); return; }
+    if (!visible) return;
     if (pendingYaw || pendingPitch || spin.moving) {
       const dt = lastSpin ? clamp((time - lastSpin) / 1000, 0, .05) : 1 / 60;
       lastSpin = time;
@@ -251,46 +332,51 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
       }
     }
     blendManualView(time);
-    const { subject, descent, zoom, pitch } = view;
+    render(view, 0);
+    if (cut || handoff || pendingYaw || pendingPitch || spin.moving || playback === 'playing') requestDraw();
+  }
+
+  function render(shot: GlobeView, film: number) {
+    const { subject, descent, zoom, pitch } = shot;
     const normal = subject && pins.get(subject.id);
     const landing = ease(descent, .06, .94);
-    const scale = ease(descent, 0, .85);
+    const scale = ease(descent, 0, .85) * (1 + .087 * ease(film, .38, 1));
     const lift = .102 * scale * ease(descent, .045, .51);
     // Start inside the rising terrain, then uncover the knurled rim. The
     // site stays rooted in the map as the camera rolls toward the horizon.
     const level = 1.015 * zoom + lift + scale * THREE.MathUtils.lerp(-.041, .108, ease(descent, .09, .53));
     const tilt = (Math.PI / 2 - pitch) * ease(descent, 0, .28) * (1 - .12 * landing);
     const center = subject ? framing[subject.id].height * landing * (1 - ease(Math.sin(pitch), .28, .95)) : 0;
-    globe.rotation.set(view.lat * RAD - tilt, -Math.PI / 2 - view.lon * RAD, 0, 'XYZ');
-    globe.quaternion.premultiply(bank.setFromAxisAngle(sight, view.bank * RAD));
+    globe.rotation.set(shot.lat * RAD - tilt, -Math.PI / 2 - shot.lon * RAD, 0, 'XYZ');
+    globe.quaternion.premultiply(bank.setFromAxisAngle(sight, shot.bank * RAD));
     globe.scale.setScalar(zoom);
     globe.position.y = center - Math.sin(tilt) * level;
     globe.updateMatrixWorld();
     earth.shape(normal, scale * .963, lift, descent);
-    const sun = 2.25 + view.bank * .114 + mouseX * .19;
+    const sun = 2.25 + shot.bank * .114 + mouseX * .19;
     key.position.set(Math.cos(sun) * 5, Math.sin(sun) * 5 + mouseY * 1.4, 1.9 + mouseX);
-    earth.update(view.zoom, globe.position.y, landing, half, width / height, sun, view.lon * RAD);
-    routes.update(camera, width, height, view.zoom, view.bank, subject ? 1 : 0);
+    earth.update(shot.zoom, globe.position.y, landing, half, width / height, sun, shot.lon * RAD);
+    if (!exposure) routes.update(camera, width, height, shot.zoom, shot.bank, subject ? 1 : 0);
     renderer.render(scene, camera);
     if (subject && normal && descent > 0) {
       anchor.copy(normal).multiplyScalar(level / zoom).applyMatrix4(globe.matrixWorld);
-      miniature.draw(subject.id, anchor, camera, scale, descent, view.yaw, pitch, descent * 4 + view.yaw * 2);
+      miniature.draw(subject.id, anchor, camera, scale, descent, shot.yaw, pitch, descent * 4 + shot.yaw * 2, film);
     }
     if (!presented) {
       presented = true;
       events.availability(true);
       routes.resize();
-      routes.update(camera, width, height, view.zoom, view.bank, subject ? 1 : 0);
+      routes.update(camera, width, height, shot.zoom, shot.bank, subject ? 1 : 0);
       if (!subject && !warmup) {
         warmup = window.requestIdleCallback ? window.requestIdleCallback(prime, { timeout: 510 }) : window.setTimeout(prime, 120);
       }
     }
-    if (cut || handoff || pendingYaw || pendingPitch || spin.moving || playback === 'playing') requestDraw();
   }
 
   function resize() {
-    width = Math.max(1, stage.clientWidth);
-    height = Math.max(1, stage.clientHeight);
+    const surface = exposure?.screen ?? stage;
+    width = Math.max(1, surface.clientWidth);
+    height = Math.max(1, surface.clientHeight);
     const dpr = Math.min(devicePixelRatio || 1, Math.max(2, Math.sqrt(3300000 / (width * height))));
     if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
       renderer.setDrawingBufferSize(width, height, dpr);
@@ -365,8 +451,9 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   function down(e: PointerEvent) {
     handledTap = -Infinity;
     if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button,a,input')) return;
+    const braking = spin.moving;
     stopOrbit(e.timeStamp);
-    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, moving: false };
+    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, moving: false, braking };
     stage.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
@@ -402,8 +489,13 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
     }
     if (!pointer.moving && e.type === 'pointerup' && !lost && presented) {
       const bounds = stage.getBoundingClientRect();
-      const place = routes.nearest(e.clientX - bounds.left, e.clientY - bounds.top);
-      if (place) {
+      const x = e.clientX - bounds.left, y = e.clientY - bounds.top;
+      const place = routes.nearest(x, y);
+      if (view.subject && view.descent > .72 && view.subject === caption && !pointer.braking &&
+        Math.hypot(x - width / 2, y - height / 2) < .49 * Math.min(width, height)) {
+        handledTap = performance.now();
+        events.film(view.subject);
+      } else if (place) {
         if (e.pointerType === 'touch') handledTap = performance.now();
         events.select(place);
       }
@@ -438,6 +530,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   function onLoss(e: Event) {
     e.preventDefault();
     lost = true;
+    releaseFilm();
     stopOrbit();
     miniature.releaseTargets();
     presented = false;
@@ -478,9 +571,10 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   canvas.addEventListener('webglcontextrestored', onRestore, options);
   resize();
   return {
-    focus, toggleTour, pauseTour, seek,
+    focus, toggleTour, pauseTour, seek, showFilm, hideFilm,
     dispose() {
       disposed = true;
+      releaseFilm();
       if (warmup) {
         if (window.cancelIdleCallback) window.cancelIdleCallback(warmup);
         else window.clearTimeout(warmup);

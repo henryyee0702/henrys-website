@@ -29,14 +29,16 @@ export function cityFinishes() {
   const resolution = { value: 1 };
   const pulse = { value: 0 };
   const foundation = { value: 1 };
+  const gilding = { value: 0 };
   const metal = new THREE.MeshStandardMaterial();
   metal.onBeforeCompile = shader => {
     shader.uniforms.descent = descent;
     shader.uniforms.pulse = pulse;
     shader.uniforms.foundation = foundation;
+    shader.uniforms.gilding = gilding;
     const attributes = `
       varying vec3 vSite;
-      varying float vDrop;
+      varying float vDrop, vLandmark;
       varying vec4 vFinish;
       varying vec2 vCells, vPanel;
     `;
@@ -49,6 +51,7 @@ export function cityFinishes() {
       #include <begin_vertex>
       vSite = (raised * vec4(position, 1.)).xyz;
       vDrop = remaining();
+      vLandmark = step(.0001, rise.x);
       vFinish = finish;
       vCells = panes * step(abs(normal.y), .8);
       vPanel = uv;
@@ -57,7 +60,7 @@ export function cityFinishes() {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
       #include <common>
       ${attributes}
-      uniform float pulse, foundation;
+      uniform float pulse, foundation, gilding;
       float noiseAt(vec2 p) {
         vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
         p3 += dot(p3, p3.yzx + 33.33);
@@ -112,6 +115,14 @@ export function cityFinishes() {
       float grain = noiseAt(floor(vSite.xz * 860.) + floor(vSite.y * 630.));
       outgoingLight *= 1. + (grain - .5) * .14 * roughnessFactor;
       outgoingLight *= mix(.72, 1., smoothstep(0., .14, vSite.y));
+      // Windows in the tiny twelve-o'clock relief can be misread as QR
+      // finders. Let the building catch a continuous gold reflection.
+      if (gilding * vLandmark > 0.) {
+        float highlight = dot(outgoingLight, vec3(.21,.72,.07));
+        float sheenWeight = highlight / (highlight + .26);
+        vec3 foil = mix(vec3(.54,.325,.12),vec3(.97,.55,.21),sheenWeight);
+        outgoingLight = mix(outgoingLight, foil, gilding);
+      }
       #include <opaque_fragment>
     `);
   };
@@ -141,7 +152,7 @@ export function cityFinishes() {
       }
     `,
   });
-  return { metal, glow, depth, descent, resolution, pulse, foundation };
+  return { metal, glow, depth, descent, resolution, pulse, foundation, gilding };
 }
 
 export function reflectionSurface(foundation: THREE.IUniform<number>) {

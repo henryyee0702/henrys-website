@@ -1,6 +1,8 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { Navigation } from '@/components/layout/Navigation';
+import AtlasFilms from '@/components/sections/AtlasFilms.astro';
+import { atlasFilms } from '@/content/atlas-films';
 import AtlasSilhouette from '@/components/sections/AtlasSilhouette.astro';
 import { Footer } from '@/components/layout/Footer';
 import { CustomCursor } from '@/components/ui/CustomCursor';
@@ -82,6 +84,13 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
           </svg>
           <span>全景 <small lang="en">Overview</small></span>
         </button>
+        <button type="button" class="film-open" data-film-open hidden aria-haspopup="dialog">
+          <svg width="27" height="27" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+            <path d="M2 10V3h7m10 0h7v7M2 18v7h7m10 0h7v-7"/>
+            <path d="M11 8.5 19.5 14 11 19.5z" fill="currentColor" stroke="none"/>
+          </svg>
+          <span>看影片 <small lang="en">Film · QR</small></span>
+        </button>
         <span aria-hidden="true" class="atlas-gesture">
           <svg width="27" height="18" viewBox="0 0 29 18" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M11 4C-5 6-1 14 14 14S33 6 18 4m-2 7-3 3 3 3"/><ellipse cx="14" cy="8" rx="6.5" ry="6.5" opacity=".52"/></svg>
           拖曳旋轉 <span lang="en">Drag to rotate</span>
@@ -100,6 +109,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     </section>
     <div data-track aria-hidden="true"></div>
     </div>
+    <AtlasFilms />
     <section id="resume" class="atlas-notes" aria-label="履歷與作品 · Résumé and films">
       <details open><summary>履歷摘要 <span lang="en">Résumé</span></summary>
         <div class="atlas-resume">
@@ -116,6 +126,11 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
       </details>
       <details><summary>影像作品 <span lang="en">Selected films</span></summary>
         <div class="atlas-film-links">
+          {atlasItinerary.map(id => (
+            <a href={atlasFilms[id].href} target="_blank" rel="noopener noreferrer">
+              {atlasFilms[id].title} <span lang="en">{atlasFilms[id].en} ↗︎</span>
+            </a>
+          ))}
           <a href="/works/the-melting-time/">鹽埕的冰 <span lang="en">The Melting Time ↗︎</span></a>
           <a href="https://www.youtube.com/watch?v=Y8iDLKpGkFo" target="_blank" rel="noopener noreferrer">我花了一整年拍了這部片… <span lang="en">A year in the making ↗︎</span></a>
           <a href="https://www.youtube.com/watch?v=33BUP8Q1QI8" target="_blank" rel="noopener noreferrer">金門，請回答 <span lang="en">Kinmen, please respond ↗︎</span></a>
@@ -131,6 +146,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
 <script>
   import { atlasItinerary, atlasPlaces, type AtlasPlace } from '@/content/atlas';
   import type { createResumeAtlas } from '@/components/webgl/resume-atlas';
+  import { filmRoom } from '@/components/sections/atlas-films';
   import { loadEarthMaps } from '@/components/webgl/atlas/maps';
   import type { TourState } from '@/components/webgl/atlas-tour';
   import type { createAtlasScroll } from '@/components/webgl/atlas/scroll';
@@ -155,6 +171,9 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   let scroll: ReturnType<typeof createAtlasScroll> | undefined;
   let mountScroll: typeof createAtlasScroll | undefined;
   const notes = atlas.querySelector<HTMLElement>('#resume')!;
+  const filmOpen = atlas.querySelector<HTMLButtonElement>('[data-film-open]')!;
+  const films = filmRoom(atlas, () => viewer, () => scroll?.cancel());
+  filmOpen.addEventListener('click', () => { if (selected) films.open(selected); });
   function unpin() {
     scroll?.dispose();
     scroll = undefined;
@@ -175,6 +194,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     atlas.dataset.reel = '';
     if (reading) window.scrollBy({top:notes.getBoundingClientRect().top - top, behavior:'instant'});
     scroll = mountScroll(atlas, (f, time) => {
+      if (films.visible) return;
       if (f === 0) show(undefined, true);
       else viewer?.seek(f, time);
     }, syncAddress);
@@ -190,6 +210,8 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
       else link.removeAttribute('aria-current');
     }
     reset.hidden = !selected;
+    filmOpen.hidden = !selected;
+    if (selected) filmOpen.setAttribute('aria-label', `看影片 Film · QR · ${selected.zh} ${selected.en}`);
   }
   function show(id?: string, immediate = false) {
     queued = false;
@@ -288,6 +310,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     }
   });
   function readLink() {
+    films.hide(true);
     if (location.hash === '#resume') return;
     show(location.hash.replace(/^#place-/,''), true);
     if (scroll) scroll.align(fraction);
@@ -324,6 +347,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   }, {passive:true});
   window.addEventListener('touchmove', yieldToReader, {passive:true});
   window.addEventListener('keydown', event => {
+    if (films.visible) return;
     if (!event.defaultPrevented && event.target !== playhead &&
         ['PageDown', 'PageUp', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) yieldToReader();
     // WebKit leaves focus on the document after tapping a playback button.
@@ -334,6 +358,10 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
       stage.focus({preventScroll:true});
     }
   });
+  // These fragment targets serve the no-script document. Once the atlas
+  // owns navigation, a second native jump after font load (WebKit) would
+  // move the playhead back to the start of the globe.
+  for (const story of atlas.querySelectorAll('[data-story]')) story.removeAttribute('id');
   readLink();
   atlas.dataset.enhanced = '';
   // Reserve the pinned distance before the texture downloads. A visitor can
@@ -369,6 +397,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
       const created = await createResumeAtlas(stage, atlasPlaces, maps, {
         availability,
         select: place => navigate(place.id),
+        film: films.open,
         rotated: () => { reset.hidden = false; },
         takeControl: () => scroll?.cancel(),
         cue,

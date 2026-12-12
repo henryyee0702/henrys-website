@@ -5,6 +5,7 @@ import { kaohsiung, shanghai } from './waterfront';
 import { maryland, sanDiego } from './campus';
 import { cityFinishes, reflectionSurface } from './finishes';
 import { constellation, survey } from './constellation';
+import { filmTiles } from './film-tiles';
 
 type Place = AtlasPlace['id'];
 const builders = { taiwan: kaohsiung, maryland, 'san-diego': sanDiego, shanghai };
@@ -65,6 +66,17 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
   mount.add(dial, key, key.target, water.plane);
   const size = new THREE.Vector2();
   let current: Place | undefined;
+  let film: ReturnType<typeof filmTiles> | undefined;
+  function setFilm(id: Place, grid: string, ink: string) {
+    prepare(id);
+    film?.dispose();
+    film = filmTiles(outlines.get(id)!, grid, ink);
+    mount.add(film.group);
+  }
+  function clearFilm() {
+    film?.dispose();
+    film = undefined;
+  }
 
   function prepare(id: Place) {
     if (exhibits.has(id)) return;
@@ -109,7 +121,7 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
   }
 
   function draw(id: Place, position: THREE.Vector3, globeCamera: THREE.OrthographicCamera,
-    scale: number, descent: number, yaw: number, pitch: number, time: number) {
+    scale: number, descent: number, yaw: number, pitch: number, time: number, exposure: number) {
     const { smoothstep } = THREE.MathUtils;
     const foundation = smoothstep(descent, .19, .518);
     if (foundation <= 0) return;
@@ -125,6 +137,21 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     const previous = materials.descent.value;
     if (previous !== descent && Math.min(previous, descent) < .95) key.shadow.needsUpdate = true;
     materials.descent.value = descent;
+    // Carry the real skyline up to twelve o'clock. Its base clears the
+    // raised edge of the plate, outside the four-module scanning margin.
+    const city = exhibits.get(id)!;
+    const crown = smoothstep(exposure, .12, .74);
+    const cityScale = 1 - .828 * crown;
+    if (city.scale.x !== cityScale) {
+      key.shadow.needsUpdate = true;
+      city.scale.setScalar(cityScale);
+      city.position.set(0, crown * .15 + Math.sin(Math.PI * crown) * .13, -.691 * crown);
+      // Retain the chapter's three-quarter view. A straight-on library
+      // colonnade can resemble an extra QR finder at phone resolutions.
+      city.rotation.set(-1.405 * crown, framing[id].yaw * crown, 0);
+    }
+    materials.gilding.value = smoothstep(exposure, .62, .94);
+    film?.update(exposure);
     dial.scale.y = .04 + .96 * smoothstep(descent, .235, .608);
     mount.rotation.y = yaw;
     renderer.getDrawingBufferSize(size);
@@ -132,7 +159,7 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     outlines.get(id)!.visible = phase > .045 && phase < .97;
     starlight.uniforms.phase.value = phase;
     starlight.uniforms.resolution.value = size.y;
-    materials.resolution.value = size.y;
+    materials.resolution.value = size.y * cityScale;
     materials.foundation.value = foundation;
     materials.pulse.value = THREE.MathUtils.euclideanModulo(time * .71, 1.46) - .15;
     const half = globeCamera.top;
@@ -179,6 +206,8 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
 
   return {
     prepare,
+    setFilm,
+    clearFilm,
     prime,
     draw,
     releaseTargets() {
@@ -189,6 +218,7 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     },
     restore() { key.shadow.needsUpdate = true; },
     dispose() {
+      clearFilm();
       mount.traverse(o => {
         if (o instanceof THREE.InstancedMesh) o.dispose();
         if (o instanceof THREE.Mesh || o instanceof THREE.Points) o.geometry.dispose();
