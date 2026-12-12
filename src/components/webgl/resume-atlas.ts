@@ -5,6 +5,7 @@ import { createEarth } from './atlas/earth';
 import type { EarthMaps } from './atlas/maps';
 import { createRoutes, pointAt } from './atlas/routes';
 import { createMiniature, framing } from './atlas/miniature';
+import { DragMomentum } from './drag-momentum';
 
 type AtlasEvents = {
   availability: (ready: boolean) => void;
@@ -13,6 +14,7 @@ type AtlasEvents = {
   progress: (time: number, total: number) => void;
   select: (place: AtlasPlace) => void;
   rotated: () => void;
+  takeControl: () => void;
 };
 type Move = {
   from: GlobeView; to: GlobeView; start: number; duration: number;
@@ -51,6 +53,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   const view = pose();
   const itinerary = composeTour(pose(), places);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const spin = new DragMomentum();
   let cut: Move | undefined;
   let tour: Tour | undefined;
   let caption: AtlasPlace | undefined;
@@ -58,6 +61,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   let width = 1, height = 1, half = 1, frame = 0, mouseX = 0, mouseY = 0;
   let visible = true, lost = false, disposed = false, presented = false;
   let pointer: { id: number; x: number; y: number; moving: boolean } | undefined;
+  let handledTap = -Infinity;
   function releaseScene() {
     const geometries = new Set<THREE.BufferGeometry>();
     scene.traverse(o => { if (o instanceof THREE.Mesh || o instanceof THREE.Line || o instanceof THREE.Points) geometries.add(o.geometry); });
@@ -94,6 +98,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
     events.progress(0, duration);
   }
   function pauseTour() {
+    spin.reset();
     if (playback !== 'playing') return;
     if (tour) tour.last = undefined;
     setPlayback('paused');
@@ -101,7 +106,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   function chapterStart(place?: AtlasPlace) {
     if (!place) return 0;
     const leg = itinerary.find(l => l.to.subject === place)!;
-    return leg.start + leg.duration * .78;
+    return leg.start + leg.duration * .88;
   }
   function startTour(seeking = false) {
     cut = undefined;
@@ -121,6 +126,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   }
   function toggleTour() {
     if (lost || reduced.matches) return;
+    spin.reset();
     if (playback === 'playing') { pauseTour(); return; }
     if (!tour && !cut) startTour();
     setPlayback('playing');
@@ -145,6 +151,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   }
   function seek(fraction: number) {
     if (lost || reduced.matches) return;
+    spin.reset();
     if (!tour) startTour(true);
     if (!tour) return;
     tour.elapsed = clamp(fraction, 0, 1) * duration;
@@ -154,9 +161,16 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
     requestDraw();
   }
 
+  let lastSpin = 0;
   function draw(time: number) {
     frame = 0;
     if (disposed || lost || !visible || document.hidden) return;
+    if (spin.moving) {
+      const delta = spin.advance(clamp((time - lastSpin) / 1000, 0, .1));
+      lastSpin = time;
+      if (view.subject) view.yaw += delta;
+      else view.lon -= delta / RAD;
+    }
     if (playback === 'playing' && tour) {
       if (tour.last !== undefined) tour.elapsed = Math.min(duration, tour.elapsed + clamp(time - tour.last, 0, 130));
       tour.last = time;
@@ -180,15 +194,15 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
     globe.scale.setScalar(view.zoom);
     globe.position.y = heightOnScreen * landing - Math.sin(tilt) * view.zoom * 1.022;
     globe.updateMatrixWorld();
-    const sun = 2.25 + view.bank * .023 + mouseX * .19;
+    const sun = 2.25 + view.bank * .114 + mouseX * .19;
     key.position.set(Math.cos(sun) * 5, Math.sin(sun) * 5 + mouseY * 1.4, 1.9 + mouseX);
     earth.update(view.zoom, globe.position.y, landing, half, width / height, sun, view.lon * RAD);
-    routes.update(camera, width, height, view.zoom);
+    routes.update(camera, width, height, view.zoom, view.bank);
     renderer.render(scene, camera);
-    if (subject && view.zoom > 1.38) {
+    if (subject && view.zoom > 1.23) {
       anchor.copy(pins.get(subject.id)!).applyMatrix4(globe.matrixWorld);
-      miniature.draw(subject.id, anchor, half, width / height, ease(view.zoom, 1.38, 2.49),
-        ease(view.zoom, 1.58, 2.54), view.yaw, view.pitch, (tour?.elapsed ?? 0) * .0011 + view.yaw * 2);
+      miniature.draw(subject.id, anchor, half, width / height, ease(view.zoom, 1.23, 2.32),
+        ease(view.zoom, 1.81, 2.54), view.yaw, view.pitch, (tour?.elapsed ?? 0) * .0011 + view.yaw * 2);
     }
     if (!presented) {
       presented = true;
@@ -196,7 +210,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
       routes.resize();
       routes.update(camera, width, height, view.zoom);
     }
-    if (cut || playback === 'playing') requestDraw();
+    if (cut || spin.moving || playback === 'playing') requestDraw();
   }
 
   function resize() {
@@ -215,6 +229,8 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   }
 
   function focus(place?: AtlasPlace, immediate = false) {
+    spin.reset();
+    pointer = undefined;
     cancelTour();
     caption = place;
     events.progress(chapterStart(place), duration);
@@ -228,14 +244,15 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
     } else {
       const travel = Math.min(1, Math.abs(to.lon - view.lon) / 130);
       cut = {
-        from: { ...view }, to, start: performance.now(), duration: 1130 + 460 * travel,
-        wide: 1 - .065 * travel, lift: 9 * travel, bank: travel * 3.1, arc: -.28, travel: 1,
+        from: { ...view }, to, start: performance.now(), duration: 1170 + 510 * travel,
+        wide: 1 - .16 * travel, lift: 16 * travel, bank: (to.lon < view.lon ? -8 : 8) * travel, arc: -.89, travel: 1,
       };
     }
     requestDraw();
   }
 
   function interrupt() {
+    events.takeControl();
     const moving = cut || tour;
     cut = undefined;
     cancelTour();
@@ -261,7 +278,9 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
     requestDraw();
   }
   function down(e: PointerEvent) {
+    handledTap = -Infinity;
     if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button,a,input')) return;
+    spin.reset(e.timeStamp);
     pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, moving: false };
     stage.setPointerCapture(e.pointerId);
   }
@@ -270,11 +289,15 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
       const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y;
       if (!pointer.moving) {
         if (dx * dx + dy * dy < 12) return;
+        if (e.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx)) return;
         pointer.moving = true;
         interrupt();
       }
       const dimension = Math.min(width, height);
-      rotate(dx / dimension, dy / dimension);
+      const gesture = e.pointerType === 'touch' ? 1.2 : 1;
+      const horizontal = dx / dimension * gesture;
+      rotate(horizontal, dy / dimension);
+      if (e.pointerType === 'touch') spin.track(horizontal * (view.subject ? 3.65 : 148 * RAD), e.timeStamp);
       pointer.x = e.clientX;
       pointer.y = e.clientY;
     } else if (e.pointerType === 'mouse' && !tour && !view.subject && !reduced.matches) {
@@ -286,13 +309,31 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   }
   function end(e: PointerEvent) {
     if (pointer?.id !== e.pointerId) return;
+    if (e.pointerType === 'touch' && e.type === 'pointerup' && pointer.moving) handledTap = performance.now();
+    if (pointer.moving && e.type === 'pointerup' && e.pointerType === 'touch' && !reduced.matches) {
+      spin.release(e.timeStamp);
+      lastSpin = performance.now();
+      if (spin.moving) requestDraw();
+    }
     if (!pointer.moving && e.type === 'pointerup' && !lost && presented) {
       const bounds = stage.getBoundingClientRect();
       const place = routes.nearest(e.clientX - bounds.left, e.clientY - bounds.top);
-      if (place) events.select(place);
+      if (place) {
+        if (e.pointerType === 'touch') handledTap = performance.now();
+        events.select(place);
+      }
     }
     pointer = undefined;
     if (stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId);
+  }
+  function guardTap(e: MouseEvent) {
+    // WebKit can retarget a canvas tap to a nearby label *after* the real
+    // pin was picked on pointerup. Keep keyboard clicks and new taps intact.
+    if (!e.detail || performance.now() - handledTap > 600) return;
+    if (!(e.target as Element).closest('[data-map-point],[data-overview]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    handledTap = -Infinity;
   }
   function leave() {
     if (!mouseX && !mouseY) return;
@@ -302,6 +343,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   function keydown(e: KeyboardEvent) {
     if (e.target !== stage || !e.key.startsWith('Arrow')) return;
     e.preventDefault();
+    spin.reset();
     interrupt();
     const dx = e.key === 'ArrowLeft' ? -.08 : e.key === 'ArrowRight' ? .08 : 0;
     const dy = e.key === 'ArrowUp' ? .09 : e.key === 'ArrowDown' ? -.09 : 0;
@@ -310,6 +352,8 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   function onLoss(e: Event) {
     e.preventDefault();
     lost = true;
+    spin.reset();
+    miniature.releaseTargets();
     presented = false;
     cancelAnimationFrame(frame);
     frame = 0;
@@ -336,6 +380,7 @@ export async function createResumeAtlas(stage: HTMLElement, places: readonly Atl
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   stage.addEventListener('pointerdown', down, options);
+  stage.addEventListener('click', guardTap, { ...options, capture: true });
   stage.addEventListener('pointermove', move, options);
   stage.addEventListener('pointerleave', leave, options);
   stage.addEventListener('pointerup', end, options);

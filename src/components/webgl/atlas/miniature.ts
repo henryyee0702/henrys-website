@@ -4,6 +4,7 @@ import { Model, BRASS, DARK, GOLD, INK, SILVER, TAU } from './model';
 import { kaohsiung, shanghai } from './waterfront';
 import { maryland, sanDiego } from './campus';
 import { cityFinishes, reflectionSurface } from './finishes';
+import { constellation, landingRings, survey } from './constellation';
 
 type Place = AtlasPlace['id'];
 const builders = { taiwan: kaohsiung, maryland, 'san-diego': sanDiego, shanghai };
@@ -44,6 +45,9 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
   const dial = makeDial().build(materials.metal, materials.glow);
   const water = reflectionSurface();
   const exhibits = new Map<Place, THREE.Group>();
+  const starlight = constellation();
+  const rings = landingRings();
+  const outlines = new Map<Place, THREE.Points>();
   const hemi = new THREE.HemisphereLight(0xd8e8ff, 0x9b754f, 1.25);
   const key = new THREE.DirectionalLight(0xffefd2, 2.68);
   key.position.set(-2.1, 3.1, 2.2);
@@ -59,7 +63,7 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
   const bounce = new THREE.PointLight(0xffbd79, .32, 2.4);
   bounce.position.set(.85, .61, .98);
   scene.add(mount, rim, hemi, bounce);
-  mount.add(dial, key, key.target, water.plane);
+  mount.add(dial, key, key.target, water.plane, rings);
   const size = new THREE.Vector2();
   let current: Place | undefined;
 
@@ -68,6 +72,9 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     const m = new Model();
     builders[id](m);
     const city = m.build(materials.metal, materials.glow);
+    const outline = survey(city, starlight);
+    outlines.set(id, outline);
+    city.add(outline);
     city.visible = false;
     exhibits.set(id, city);
     mount.add(city);
@@ -88,6 +95,15 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     // remains valid for every viewing angle of this chapter.
     mount.rotation.y = yaw;
     renderer.getDrawingBufferSize(size);
+    const phase = sizeFactor * .42 + reveal * .58;
+    rings.visible = phase < .62;
+    if (rings.visible) {
+      rings.material.uniforms.phase.value = phase;
+      rings.scale.setScalar(1.33 + 4.9 * (1 - sizeFactor) ** 4);
+    }
+    outlines.get(id)!.visible = phase > .06 && phase < .95;
+    starlight.uniforms.phase.value = phase;
+    starlight.uniforms.resolution.value = size.y;
     materials.resolution.value = size.y;
     materials.elevation.value = THREE.MathUtils.lerp(.008, 1.56, reveal);
     materials.pulse.value = THREE.MathUtils.euclideanModulo(time * .71, 1.46) - .15;
@@ -126,6 +142,12 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
   return {
     prepare,
     draw,
+    releaseTargets() {
+      // The static fallback has different dimensions. Detach the old GL
+      // handles while the context is lost, before setSize runs on restore.
+      water.buffer.dispose();
+      key.shadow.dispose();
+    },
     restore() { key.shadow.needsUpdate = true; },
     dispose() {
       mount.traverse(o => {
@@ -135,6 +157,8 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
       water.buffer.dispose();
       water.plane.material.dispose();
       materials.glow.dispose();
+      starlight.dispose();
+      rings.material.dispose();
       materials.metal.dispose();
       key.shadow.dispose();
     },

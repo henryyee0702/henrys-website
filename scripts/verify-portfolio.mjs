@@ -50,8 +50,24 @@ async function verifyBooklet(page) {
 
 async function verifyAtlas(page) {
   await page.goto(new URL('/about/', host).href, { waitUntil: 'domcontentloaded' });
-  await page.locator('.atlas-stage[data-ready]').waitFor();
+  await page.locator('[data-reel] .atlas-stage[data-ready]').waitFor();
   assert.equal(await page.locator('.atlas-marker:visible').count(), 4);
+  const screenTop = (await page.locator('.atlas-stage').boundingBox()).y;
+  // Sample in both directions and verify that the captions, playhead and
+  // sticky stage agree before following a certificate link.
+  const stops = [[.14, 'taiwan'], [.35, 'maryland'], [.59, 'san-diego'], [.84, 'shanghai'], [.35, 'maryland'], [0, '']];
+  for (const [progress, place] of stops) {
+    await page.evaluate(fraction => {
+      window.scrollTo({ top: document.querySelector('[data-track]').offsetHeight * fraction, behavior: 'instant' });
+    }, progress);
+    await page.waitForFunction(([fraction, place]) => {
+      const current = document.querySelector('.atlas-index [aria-current]')?.dataset.place ?? '';
+      const slider = document.querySelector('[data-playhead]').valueAsNumber;
+      return !document.querySelector('[data-scrubbing]') && current === place && Math.abs(slider - fraction * 1000) <= 1;
+    }, [progress, place]);
+    assert.ok(Math.abs((await page.locator('.atlas-stage').boundingBox()).y - screenTop) < 2, 'stage moved during the take');
+    if (place) await page.locator(`[data-story="${place}"] .atlas-story-links a`).first().click({ trial: true });
+  }
   await page.locator('[data-map-point="taiwan"]').click();
   await page.locator('[data-tour]').click();
   await page.locator('[data-tour][data-state="playing"]').waitFor();

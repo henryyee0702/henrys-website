@@ -4,7 +4,7 @@ import { Navigation } from '@/components/layout/Navigation';
 import AtlasSilhouette from '@/components/sections/AtlasSilhouette.astro';
 import { Footer } from '@/components/layout/Footer';
 import { CustomCursor } from '@/components/ui/CustomCursor';
-import { atlasPlaces, atlasItinerary, openingPin } from '@/content/atlas';
+import { atlasPlaces, atlasItinerary, atlasCaptions, openingPin } from '@/content/atlas';
 import overview from '@/assets/atlas/earth-overview.webp?url';
 import smallOverview from '@/assets/atlas/earth-overview-small.webp?url';
 import portrait from '@/assets/about/pin-han-camera.jpg?url';
@@ -20,6 +20,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   <Navigation client:idle pathname={Astro.url.pathname} />
   <CustomCursor client:media="(pointer: fine) and (hover: hover) and (min-width: 1024px)" />
   <main class="atlas" data-atlas>
+    <div class="atlas-reel">
     <section id="atlas-overview" class="atlas-gallery" aria-label="互動世界地圖 · Interactive world atlas">
       <div class="atlas-panel">
         <div class="atlas-identity">
@@ -35,6 +36,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
               </div>
               <div class="atlas-story-detail">
                 <p class="atlas-story-copy">{p.body}<span lang="en">{p.bodyEn}</span></p>
+                <p class="atlas-story-copy atlas-short">{atlasCaptions[p.id][0]}<span lang="en">{atlasCaptions[p.id][1]}</span></p>
                 <div class="atlas-story-links">
                   <a href={p.link}>{p.action} <small lang="en">{p.actionEn}</small> ↗</a>
                   <a class="atlas-next" href={next.indexOf(p.id) === 3 ? '#atlas-overview' : `#place-${next[next.indexOf(p.id)+1]}`} data-next={next[next.indexOf(p.id)+1] ?? 'overview'}>{p.id === 'shanghai' ? '回全景' : '下一站'} <small lang="en">{p.id === 'shanghai' ? 'Overview' : 'Next'}</small> →</a>
@@ -60,7 +62,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
             <span class="atlas-time" aria-hidden="true" data-time>00:29</span>
           </div>
         </div>
-        <div class="atlas-contact"><a href="https://www.linkedin.com/in/pin-han-tseng/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href="mailto:henry930702@gmail.com" aria-label="電子郵件 Email">Email ↗</a></div>
+        <div class="atlas-contact"><a href="https://www.linkedin.com/in/pin-han-tseng/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href="mailto:henry930702@gmail.com" aria-label="電子郵件 Email">Email ↗</a><a href="#resume" data-skip>履歷 <small lang="en">Résumé</small> ↓</a></div>
       </div>
       <div class="atlas-stage" data-atlas-stage role="group" tabindex="0" aria-label="拖曳或按方向鍵旋轉地球與地標。Drag or use the arrow keys to rotate Earth and the landmarks.">
         <div class="atlas-flat">
@@ -80,6 +82,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
           <svg width="27" height="18" viewBox="0 0 29 18" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M11 4C-5 6-1 14 14 14S33 6 18 4m-2 7-3 3 3 3"/><ellipse cx="14" cy="8" rx="6.5" ry="6.5" opacity=".52"/></svg>
           拖曳旋轉 <span lang="en">Drag to rotate</span>
         </span>
+        <span class="atlas-scroll-cue" aria-hidden="true"><i></i>捲動探索 <em lang="en">Scroll</em></span>
       </div>
       <nav aria-label="地點 · Locations" class="atlas-index">
         {atlasItinerary.map(id => {
@@ -91,10 +94,15 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
         })}
       </nav>
     </section>
-    <section class="atlas-notes" aria-label="履歷與作品 · Résumé and films">
-      <details><summary>履歷摘要 <span lang="en">Résumé</span></summary>
+    <div data-track aria-hidden="true"></div>
+    </div>
+    <section id="resume" class="atlas-notes" aria-label="履歷與作品 · Résumé and films">
+      <details open><summary>履歷摘要 <span lang="en">Résumé</span></summary>
         <div class="atlas-resume">
-          <img loading="lazy" src={portrait} width="1589" height="1058" alt="曾品翰在街邊取景 · Pin-Han filming on location" />
+          <figure class="atlas-portrait">
+            <img loading="lazy" decoding="async" src={portrait} width="1589" height="1058" alt="曾品翰在街邊取景 · Pin-Han filming on location" />
+            <i aria-hidden="true"></i>
+          </figure>
           <dl>
             <div><dt>工程 <span lang="en">Engineering</span></dt><dd>階層式 FPGA 實體設計、靜態時序分析、PLL 全客製佈局<span lang="en">Hierarchical FPGA physical design, static timing analysis, full-custom PLL layout</span></dd></div>
             <div><dt>影像 <span lang="en">Film</span></dt><dd>《鹽埕的冰》導演，青春有影大學盃 AI 生成組金獎<span lang="en">Director of The Melting Time. Gold Award, AI category, Youth Film Awards.</span></dd></div>
@@ -121,6 +129,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   import type { createResumeAtlas } from '@/components/webgl/resume-atlas';
   import { loadEarthMaps } from '@/components/webgl/atlas/maps';
   import type { TourState } from '@/components/webgl/atlas-tour';
+  import type { createAtlasScroll } from '@/components/webgl/atlas/scroll';
   const atlas = document.querySelector<HTMLElement>('[data-atlas]')!;
   const stage = atlas.querySelector<HTMLElement>('[data-atlas-stage]')!;
   const reset = atlas.querySelector<HTMLButtonElement>('[data-overview]')!;
@@ -137,6 +146,37 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   let queued = false;
   let staticMode = false;
   let seekTimer = 0;
+  let trackingSlider = false;
+  let fraction = 0;
+  let scroll: ReturnType<typeof createAtlasScroll> | undefined;
+  let mountScroll: typeof createAtlasScroll | undefined;
+  const notes = atlas.querySelector<HTMLElement>('#resume')!;
+  function unpin() {
+    scroll?.dispose();
+    scroll = undefined;
+    if (!atlas.hasAttribute('data-reel')) return;
+    const top = notes.getBoundingClientRect().top;
+    const reading = window.scrollY > atlas.querySelector<HTMLElement>('[data-track]')!.offsetHeight;
+    atlas.removeAttribute('data-reel');
+    // Losing WebGL, or enabling reduced motion mid-flight, collapses the
+    // scroll range. Keep the selected exhibit on screen so it can recover.
+    if (reading) window.scrollBy({top:notes.getBoundingClientRect().top - top, behavior:'instant'});
+    else window.scrollTo({top:0, behavior:'instant'});
+  }
+  function configureScroll() {
+    if (staticMode || reduced.matches) { unpin(); return; }
+    if (!mountScroll || !stage.hasAttribute('data-ready') || scroll) return;
+    const reading = !atlas.hasAttribute('data-reel') && window.scrollY > 1;
+    const top = notes.getBoundingClientRect().top;
+    atlas.dataset.reel = '';
+    if (reading) window.scrollBy({top:notes.getBoundingClientRect().top - top, behavior:'instant'});
+    scroll = mountScroll(atlas, f => {
+      if (f === 0) show(undefined, true);
+      else viewer?.seek(f);
+    }, syncAddress);
+    if (window.scrollY <= 1) scroll.align(fraction);
+    else scroll.read();
+  }
   function displayPlace(id?: string) {
     selected = atlasPlaces.find(p => p.id === id);
     atlas.toggleAttribute('data-focused', !!selected);
@@ -166,7 +206,8 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     return '00:' + String(Math.round(ms / 1000)).padStart(2,'0');
   }
   function progress(time: number, duration: number) {
-    const fraction = time / duration;
+    fraction = time / duration;
+    if (tourButton.dataset.state === 'playing') scroll?.update(fraction);
     transport.style.setProperty('--progress', String(fraction));
     const position = Math.round(fraction * 1000);
     if (position !== playhead.valueAsNumber) playhead.valueAsNumber = position;
@@ -175,7 +216,13 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     const readout = formatTime(time === 0 && tourButton.dataset.state === 'idle' ? duration : time);
     if (clock.textContent !== readout) clock.textContent = readout;
   }
+  playhead.addEventListener('pointerdown', () => {
+    trackingSlider = true;
+    scroll?.cancel();
+    viewer?.pauseTour();
+  });
   playhead.addEventListener('input', () => {
+    scroll?.cancel();
     atlas.dataset.seeking = '';
     viewer?.seek(playhead.valueAsNumber / 1000);
     // WebKit can send an input without a change event for a tap on the track.
@@ -186,23 +233,33 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   function syncAddress() {
     const url = new URL(location.href);
     url.hash = selected ? 'place-' + selected.id : '';
-    if (url.href !== location.href) history.replaceState(null,'',url);
+    if (url.href !== location.href && location.hash !== '#resume') history.replaceState(null,'',url);
   }
   function finishSeek() {
-    if (!seekTimer) return;
+    if (!seekTimer || trackingSlider) return;
     window.clearTimeout(seekTimer);
     seekTimer = 0;
+    // Moving the document during a native range drag drops WebKit's thumb
+    // capture even though the slider is in a sticky element.
+    scroll?.align(fraction);
     syncAddress();
   }
+  function releaseSlider() {
+    if (!trackingSlider) return;
+    trackingSlider = false;
+    finishSeek();
+  }
   playhead.addEventListener('change', finishSeek);
-  playhead.addEventListener('pointercancel', finishSeek);
-  playhead.addEventListener('blur', finishSeek);
+  window.addEventListener('pointerup', releaseSlider);
+  window.addEventListener('pointercancel', releaseSlider);
+  playhead.addEventListener('blur', releaseSlider);
   function cue(place?: AtlasPlace) {
     displayPlace(place?.id);
-    if (!atlas.hasAttribute('data-seeking')) syncAddress();
+    if (!atlas.hasAttribute('data-seeking') && !atlas.hasAttribute('data-scrubbing')) syncAddress();
   }
   function frameGallery() {
-    if (window.scrollY > 1) window.scrollTo({top:0, behavior: reduced.matches ? 'instant' : 'smooth'});
+    if (scroll) scroll.align(fraction);
+    else if (window.scrollY > 1) window.scrollTo({top:0, behavior: reduced.matches ? 'instant' : 'smooth'});
   }
   function navigate(id?: string) {
     const url = new URL(location.href);
@@ -212,6 +269,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     frameGallery();
   }
   tourButton.addEventListener('click', () => {
+    scroll?.cancel();
     if (reduced.matches || staticMode) {
       const current = selected ? atlasItinerary.indexOf(selected.id) : -1;
       navigate(atlasItinerary[current + 1]);
@@ -226,9 +284,18 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     }
   });
   function readLink() {
+    if (location.hash === '#resume') return;
     show(location.hash.replace(/^#place-/,''), true);
-    if (selected) window.scrollTo({top:0, behavior:'instant'});
+    if (scroll) scroll.align(fraction);
+    else if (selected) window.scrollTo({top:0, behavior:'instant'});
   }
+  atlas.querySelector('[data-skip]')!.addEventListener('click', event => {
+    event.preventDefault();
+    const resume = atlas.querySelector<HTMLDetailsElement>('#resume details')!;
+    resume.open = true;
+    resume.querySelector('summary')!.focus({preventScroll:true});
+    resume.scrollIntoView({block:'start', behavior:'instant'});
+  });
   atlas.addEventListener('click', event => {
     const target = (event.target as Element).closest<HTMLElement>('[data-place],[data-overview],[data-next]');
     if (!target || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -243,7 +310,18 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     }
   });
   window.addEventListener('popstate',readLink);
+  // Let the browser start a native scroll before the next playback frame
+  // moves the playhead. In WebKit PageDown and wheel movement are deferred.
+  function yieldToReader() {
+    if (tourButton.dataset.state === 'playing') viewer?.pauseTour();
+  }
+  window.addEventListener('wheel', event => {
+    if (event.deltaY && !event.ctrlKey) yieldToReader();
+  }, {passive:true});
+  window.addEventListener('touchmove', yieldToReader, {passive:true});
   window.addEventListener('keydown', event => {
+    if (!event.defaultPrevented && event.target !== playhead &&
+        ['PageDown', 'PageUp', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) yieldToReader();
     // WebKit leaves focus on the document after tapping a playback button.
     if (event.defaultPrevented || !(event.target instanceof Node) || (event.target !== document.body && !atlas.contains(event.target))) return;
     if ((event.key === 'Escape' && (!reset.hidden || atlas.hasAttribute('data-sequence'))) || (event.key === 'Home' && event.target === stage)) {
@@ -254,10 +332,13 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   });
   readLink();
   atlas.dataset.enhanced = '';
+  // Reserve the pinned distance before the texture downloads. A visitor can
+  // scroll to a later chapter while WebGL is still warming up.
+  atlas.toggleAttribute('data-reel', !reduced.matches && !!window.WebGL2RenderingContext);
   transport.hidden = false;
   playhead.disabled = true;
   window.addEventListener('pageshow', event => {
-    if (selected && !event.persisted) window.scrollTo({top:0, behavior:'instant'});
+    if (selected && !event.persisted && !scroll) window.scrollTo({top:0, behavior:'instant'});
   });
   function availability(ready: boolean) {
     if (!active) return;
@@ -268,6 +349,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     playhead.disabled = !ready;
     tourButton.removeAttribute('aria-busy');
     playback('idle');
+    configureScroll();
     if (queued) {
       queued = false;
       tourButton.click();
@@ -279,10 +361,12 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
       const maps = loadEarthMaps();
       const { createResumeAtlas } = await import('@/components/webgl/resume-atlas');
       if (!active) return;
+      if (!reduced.matches) void loadScroll();
       const created = await createResumeAtlas(stage, atlasPlaces, maps, {
         availability,
         select: place => navigate(place.id),
         rotated: () => { reset.hidden = false; },
+        takeControl: () => scroll?.cancel(),
         cue,
         playback,
         progress,
@@ -291,13 +375,28 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
       viewer = created; viewer.focus(selected,true);
     } catch { availability(false); }
   }
+  async function loadScroll() {
+    try {
+      const module = await import('@/components/webgl/atlas/scroll');
+      if (!active) return;
+      mountScroll = module.createAtlasScroll;
+      configureScroll();
+    } catch {
+      unpin();
+    }
+  }
   const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { observer.disconnect(); void init(); } }, {rootMargin:'160px'});
   observer.observe(stage);
   // Resting views do not schedule frames. Reduced motion still permits explicit manual rotation.
   playback('idle');
-  reduced.addEventListener('change', () => { viewer?.focus(selected, true); playback('idle'); });
+  reduced.addEventListener('change', () => {
+    viewer?.focus(selected, true);
+    playback('idle');
+    if (!reduced.matches && !mountScroll) void loadScroll();
+    configureScroll();
+  });
   window.addEventListener('pagehide', event => {
     if (event.persisted) { viewer?.pauseTour(); return; }
-    active = false; observer.disconnect(); viewer?.dispose(); window.removeEventListener('popstate',readLink);
+    active = false; observer.disconnect(); scroll?.dispose(); viewer?.dispose(); window.removeEventListener('popstate',readLink);
   });
 </script>

@@ -6,6 +6,14 @@ export const atlasPlaces = [
 ] as const;
 
 export type AtlasPlace = typeof atlasPlaces[number];
+
+// Short subtitles keep the artwork, story and link together on a phone.
+export const atlasCaptions = {
+  taiwan: ['在高雄學晶片設計，也在鹽埕拍電影。', 'I studied chip design in Kaohsiung and filmed in Yancheng.'],
+  maryland: ['透過 EMI 計畫，旁聽電機研究所課程。', 'I observed graduate ECE classes through the FSE–MOE EMI program.'],
+  'san-diego': ['研究 FPGA 佈局繞線與時序驗證。', 'I worked on hierarchical FPGA placement, routing and timing.'],
+  shanghai: ['帶著《鹽埕的冰》到上海參展交流。', 'I took The Melting Time to Shanghai for a filmmakers’ exchange.'],
+} satisfies Record<AtlasPlace['id'], [string, string]>;
 export const atlasItinerary: AtlasPlace['id'][] = ['taiwan', 'maryland', 'san-diego', 'shanghai'];
 export const atlasOverview = { lat:38, lon:-164 };
 

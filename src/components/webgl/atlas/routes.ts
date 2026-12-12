@@ -69,20 +69,46 @@ export function createRoutes(stage: HTMLElement, places: readonly AtlasPlace[]) 
     group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 120, .0018, 6, false), route));
   }
 
-  const head = new THREE.Sprite(glow);
-  head.scale.setScalar(.165);
+  const beacon = glow.clone();
+  const head = new THREE.Sprite(beacon);
+  head.scale.setScalar(.24);
   const filament = new THREE.BufferGeometry();
   const vertices = new THREE.Float32BufferAttribute(new Float32Array(121 * 3), 3);
   filament.setAttribute('position', vertices);
   const tailMaterial = new THREE.LineBasicMaterial({ color: 0xffefc9, transparent: true, depthWrite: false });
   const tail = new THREE.Line(filament, tailMaterial);
-  tail.frustumCulled = false;
-  group.add(head, tail);
-  head.visible = tail.visible = false;
+  // A second draw of the same arc spreads the light along the curved flight
+  // path. Its phase comes from the shot rather than a forward-only clock.
+  const light = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { cursor: { value: 0 }, intensity: { value: 1 } },
+    vertexShader: `
+      uniform float cursor;
+      varying float strength;
+      void main() {
+        strength = smoothstep(0., 1., 1. - (cursor - float(gl_VertexID)) / 41.);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        gl_PointSize = 6. + 34. * strength;
+      }
+    `,
+    fragmentShader: `
+      uniform float intensity;
+      varying float strength;
+      void main() {
+        float r = length(gl_PointCoord - .5);
+        float glow = exp(-r * 11.) * .63 + exp(-r * 44.);
+        gl_FragColor = vec4(1., .58, .16, intensity * strength * glow);
+      }
+    `,
+  });
+  const wake = new THREE.Points(filament, light);
+  tail.frustumCulled = wake.frustumCulled = false;
+  group.add(head, tail, wake);
+  head.visible = tail.visible = wake.visible = false;
   let path: THREE.Vector3[] = [];
   let currentRoute = '';
   function trace(from?: AtlasPlace, to?: AtlasPlace, travel = 0) {
-    head.visible = tail.visible = travel > 0 && travel < 1;
+    head.visible = tail.visible = wake.visible = travel > 0 && travel < 1;
     if (!head.visible) return;
     const origin = from ?? (to === taiwan ? places.find(p => p.id === 'san-diego')! : taiwan);
     const destination = to ?? taiwan;
@@ -95,8 +121,9 @@ export function createRoutes(stage: HTMLElement, places: readonly AtlasPlace[]) 
     }
     const progress = travel * 120;
     const i = Math.floor(progress);
+    light.uniforms.cursor.value = progress;
     head.position.lerpVectors(path[i], path[i + 1], progress - i);
-    const start = Math.max(0, i - 20);
+    const start = Math.max(0, i - 41);
     filament.setDrawRange(start, i - start + 1);
   }
 
@@ -110,17 +137,20 @@ export function createRoutes(stage: HTMLElement, places: readonly AtlasPlace[]) 
     }
   }
 
-  function update(camera: THREE.Camera, width: number, height: number, zoom: number) {
+  function update(camera: THREE.Camera, width: number, height: number, zoom: number, bank = 0) {
     const alpha = 1 - THREE.MathUtils.smoothstep(zoom, 1.16, 1.6);
+    const transit = THREE.MathUtils.smoothstep(Math.abs(bank), .05, 2.3);
+    const label = alpha * (1 - transit);
     group.visible = alpha > 0;
-    amber.opacity = glow.opacity = tailMaterial.opacity = alpha;
+    amber.opacity = glow.opacity = alpha;
+    light.uniforms.intensity.value = tailMaterial.opacity = beacon.opacity = transit * alpha;
     ring.opacity = alpha * .72;
-    route.opacity = alpha * .89;
+    route.opacity = alpha * (.89 - transit * .56);
     const boxes: { left: number; top: number; right: number; bottom: number }[] = [];
     for (const marker of markers) {
       const { point, button, path, place, width: w, height: h } = marker;
       v.copy(point).applyMatrix4(group.matrixWorld);
-      const behind = v.z < .08 || zoom > 1.36;
+      const behind = v.z < .08 || zoom > 1.36 || label < .06;
       if (button.hidden !== behind) button.hidden = behind;
       if (behind) {
         if (path.hasAttribute('d')) path.removeAttribute('d');
@@ -146,11 +176,11 @@ export function createRoutes(stage: HTMLElement, places: readonly AtlasPlace[]) 
       button.style.transform = `translate3d(${left}px,${top}px,0)`;
       const direction = side > 0 ? 'right' : 'left';
       if (button.dataset.side !== direction) button.dataset.side = direction;
-      button.style.opacity = String(alpha);
+      button.style.opacity = String(label);
       const line = `M${x.toFixed(1)} ${y.toFixed(1)}L${edge - side * 6} ${anchor}H${edge}`;
       if (path.getAttribute('d') !== line) path.setAttribute('d', line);
     }
-    svg.style.opacity = String(alpha);
+    svg.style.opacity = String(label);
   }
 
   return {
@@ -168,7 +198,7 @@ export function createRoutes(stage: HTMLElement, places: readonly AtlasPlace[]) 
     dispose() {
       svg.remove();
       glow.map?.dispose();
-      [amber, glow, ring, route, tailMaterial].forEach(m => m.dispose());
+      [amber, glow, ring, route, tailMaterial, beacon, light].forEach(m => m.dispose());
     },
   };
 }

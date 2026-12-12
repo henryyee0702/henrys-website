@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { HonorArtifactConfig } from '@/content/achievements';
 import { createHonorMesh } from './honor-artifact-materials';
 import { presentBooklet } from './honor-booklet';
+import { DragMomentum } from './drag-momentum';
 
 export function createHonorScene(mount: HTMLDivElement, onContextChange: (available: boolean) => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -55,6 +56,11 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   const rotation = new THREE.Vector2();
   const offset = new THREE.Vector2();
   const lastPoint = new THREE.Vector2();
+  const momentum = new DragMomentum();
+  let touchDrag = false;
+  let engaged = false;
+  let sensitivity = .01;
+  let bounds: DOMRect | undefined;
   let lastActivity = performance.now();
   let selected: HonorArtifactConfig | undefined;
   let active: HonorArtifactConfig | undefined;
@@ -138,6 +144,7 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   }
 
   function resize() {
+    bounds = undefined;
     const width = Math.max(1, mount.clientWidth);
     const height = Math.max(1, mount.clientHeight);
     // The largest desktop card is 44rem × 48rem at 2x. Smaller cards can use native phone density.
@@ -160,6 +167,7 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
   }
 
   function stop() {
+    stopGesture();
     cancelAnimationFrame(raf);
     raf = lastFrame = 0;
   }
@@ -179,7 +187,8 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
     const motion = 1 - THREE.MathUtils.smootherstep(idleTime, 3500, 5500);
     elapsed += dt * motion;
     const ease = 1 - Math.pow(0.9, dt * 60);
-    const follow = 1 - Math.exp(-dt * (pointerId === null ? 13 : 39));
+    if (momentum.moving) target.y += momentum.advance(dt);
+    const follow = 1 - Math.exp(-dt * (touchDrag ? 48 : pointerId === null ? 13 : 39));
     const lightEase = 1 - Math.pow(0.92, dt * 60);
     rotation.lerp(target, follow);
     macro.rotation.set(rotation.x, rotation.y, 0);
@@ -195,8 +204,11 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
         mount.removeAttribute('data-unfolding');
       }
     }
-    micro.rotation.x += (offset.y * 0.15 - micro.rotation.x) * ease;
-    micro.rotation.y += (offset.x * 0.15 - micro.rotation.y) * ease;
+    // Keep the foil responsive to touch without adding a second rotation
+    // when a finger lands on the opposite side to catch a moving print.
+    const parallax = touchDrag ? 0 : .15;
+    micro.rotation.x += (offset.y * parallax - micro.rotation.x) * ease;
+    micro.rotation.y += (offset.x * parallax - micro.rotation.y) * ease;
     const wave = Math.sin(elapsed * 1.5);
     micro.position.y = wave * (active.floatingAmplitude ?? 0.05);
     foil.position.x += (wave * 1.5 + offset.x * 3 - foil.position.x) * lightEase;
@@ -208,12 +220,26 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
     }
     firstFrame?.();
     firstFrame = undefined;
-    if (motion > 0 || (opening && centerVisible)) scheduleFrame();
+    if (motion > 0 || momentum.moving || (opening && centerVisible)) scheduleFrame();
     else lastFrame = 0;
+  }
+
+  function stopGesture() {
+    const id = pointerId;
+    pointerId = null;
+    engaged = false;
+    if (momentum.moving || id !== null) target.copy(rotation);
+    momentum.reset();
+    if (id !== null && mount.hasPointerCapture(id)) mount.releasePointerCapture(id);
   }
 
   function pointerDown(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0) return;
+    stopGesture();
+    bounds = mount.getBoundingClientRect();
+    touchDrag = event.pointerType === 'touch';
+    sensitivity = touchDrag ? THREE.MathUtils.clamp(4.95 / bounds.width, .0108, .0168) : .01;
+    momentum.reset(event.timeStamp);
     pointerId = event.pointerId;
     lastPoint.set(event.clientX, event.clientY);
     mount.setPointerCapture(pointerId);
@@ -222,28 +248,42 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
 
   function pointerMove(event: PointerEvent) {
     if (!visible || !event.isPrimary) return;
-    const rect = mount.getBoundingClientRect();
+    if (event.pointerType === 'touch' && event.pointerId !== pointerId) return;
+    if (event.pointerId === pointerId) {
+      const dx = event.clientX - lastPoint.x;
+      const dy = event.clientY - lastPoint.y;
+      // Leave native pan-y and pinch-zoom to the browser. Don't nudge the
+      // exhibit while iOS is still deciding whether this is a page scroll.
+      if (touchDrag && !engaged && (Math.abs(dx) < 2 || Math.abs(dx) < Math.abs(dy))) return;
+      engaged = true;
+      target.y += dx * sensitivity;
+      target.x = THREE.MathUtils.clamp(target.x + dy * (touchDrag ? .006 : .01), -.5, .5);
+      if (touchDrag) momentum.track(dx * sensitivity, event.timeStamp);
+      lastPoint.set(event.clientX, event.clientY);
+    } else if (event.pointerType === 'mouse') {
+      touchDrag = false;
+    }
+    const rect = pointerId !== null && bounds ? bounds : mount.getBoundingClientRect();
     offset.set(
       THREE.MathUtils.clamp((event.clientX - rect.left) / rect.width * 2 - 1, -1, 1),
       THREE.MathUtils.clamp(1 - (event.clientY - rect.top) / rect.height * 2, -1, 1),
     );
-    if (event.pointerId === pointerId) {
-      target.y += (event.clientX - lastPoint.x) * 0.01;
-      target.x = THREE.MathUtils.clamp(target.x + (event.clientY - lastPoint.y) * 0.01, -0.5, 0.5);
-      lastPoint.set(event.clientX, event.clientY);
-    }
     wake();
   }
 
   function pointerEnd(event: PointerEvent) {
     if (pointerId !== event.pointerId) return;
+    if (event.type !== 'pointerup') { stopGesture(); return; }
+    if (touchDrag && engaged) momentum.release(event.timeStamp);
     pointerId = null;
     if (mount.hasPointerCapture(event.pointerId)) mount.releasePointerCapture(event.pointerId);
+    if (momentum.moving) wake();
   }
 
   function keyDown(event: KeyboardEvent) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
+    stopGesture();
     target.y += event.key === 'ArrowLeft' ? -Math.PI / 6 : Math.PI / 6;
     wake();
   }
@@ -288,6 +328,8 @@ export function createHonorScene(mount: HTMLDivElement, onContextChange: (availa
 
   return {
     async show(artifact: HonorArtifactConfig, poster: HTMLImageElement | null, onPresent: () => void) {
+      stopGesture();
+      touchDrag = false;
       selected = artifact;
       const { mesh, ready } = prepare(artifact, poster);
       await ready;

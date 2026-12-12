@@ -13,11 +13,11 @@ const { lerp, smootherstep: ease } = MathUtils;
 // A complete take can be sampled in either direction, including mid-flight.
 // Each chapter opens on the same transform that closes the preceding chapter.
 const shots = [
-  { duration: 5000, travel: .53, wide: .98, lift: 4, bank: -2, arc: -.43 },
-  { duration: 7200, travel: .62, wide: .86, lift: 15, bank: 4.5, arc: .55 },
-  { duration: 6000, travel: .55, wide: 1.04, lift: 5, bank: -3.4, arc: -.81 },
-  { duration: 7200, travel: .61, wide: .88, lift: 11, bank: 3.8, arc: -.52 },
-  { duration: 3400, travel: .97, wide: .97, lift: 3, bank: -1.2, arc: 0 },
+  { duration: 5000, travel: .62, wide: .95, lift: 7, bank: -7, arc: -.98 },
+  { duration: 7200, travel: .67, wide: .81, lift: 21, bank: 10, arc: 1.13 },
+  { duration: 6000, travel: .62, wide: 1.065, lift: 6, bank: -8, arc: -1.31 },
+  { duration: 7200, travel: .68, wide: .84, lift: 19, bank: 9, arc: -.96 },
+  { duration: 3400, travel: 1, wide: .85, lift: 6, bank: -4.5, arc: .68 },
 ];
 export const duration = shots.reduce((total, shot) => total + shot.duration, 0);
 
@@ -48,10 +48,10 @@ type Shot = Pick<ReturnType<typeof composeTour>[number], 'from' | 'to' | 'wide' 
 export function sampleMove(leg: Shot, t: number, view: GlobeView) {
   const { from, to, travel } = leg;
   const phase = t / travel;
-  const takeoff = ease(phase, 0, .405);
-  const flight = ease(phase, from.subject ? .18 : 0, to.subject ? .69 : 1);
-  const approach = ease(phase, from.subject ? .465 : .365, 1);
-  const orbit = ease(t, travel * .72, 1);
+  const takeoff = ease(phase, 0, .41);
+  const flight = ease(phase, from.subject ? .15 : 0, to.subject ? .68 : 1);
+  const approach = ease(phase, from.subject ? .46 : .37, 1);
+  const orbit = ease(t, travel * .68, travel === 1 ? 1 : .88);
   const lift = Math.sin(flight * Math.PI);
   view.lon = lerp(from.lon, to.lon, flight);
   view.lat = lerp(from.lat, to.lat, flight) + leg.lift * lift;
@@ -60,12 +60,14 @@ export function sampleMove(leg: Shot, t: number, view: GlobeView) {
   // Switch exhibits only while the camera is wide enough to hide both.
   if (phase < .45) {
     view.subject = from.subject;
-    view.yaw = from.yaw + leg.arc * takeoff * .18;
-    view.pitch = from.pitch;
+    view.yaw = from.yaw - leg.arc * takeoff * .64;
+    view.pitch = lerp(from.pitch, .89, takeoff);
   } else {
     view.subject = to.subject;
     view.yaw = to.yaw + leg.arc * (1 - orbit);
-    view.pitch = to.pitch + (leg.arc ? .109 * (1 - orbit) : 0);
+    // Cross the dial from overhead, then level off at the waterline. A
+    // direct selection settles at t=1 even when there is no chapter hold.
+    view.pitch = to.pitch + (leg.arc ? .56 * (1 - ease(t, travel * .64, Math.min(1, travel * 1.27))) : 0);
   }
   return flight;
 }
