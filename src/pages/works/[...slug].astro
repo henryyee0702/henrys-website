@@ -15,8 +15,7 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const isMeltingTime = entry.id === 'the-melting-time';
-const renderedEntry = isMeltingTime ? null : await render(entry);
-const Content = renderedEntry?.Content;
+const { Content } = await render(entry);
 ---
 
 <BaseLayout title={entry.data.title} description={entry.data.description} ogImage={entry.data.ogImage ?? entry.data.coverImage} ogType="article">
@@ -25,6 +24,7 @@ const Content = renderedEntry?.Content;
       <link
         slot="head"
         rel="preload"
+        media="(prefers-reduced-motion: no-preference)"
         href="https://ksenia-k.com/models/mac-noUv.glb"
         as="fetch"
         crossorigin="anonymous"
@@ -32,6 +32,7 @@ const Content = renderedEntry?.Content;
       <link
         slot="head"
         rel="preload"
+        media="(prefers-reduced-motion: no-preference)"
         href="/fonts/noto-serif-tc-900-melting-title.woff2"
         as="font"
         type="font/woff2"
@@ -40,6 +41,7 @@ const Content = renderedEntry?.Content;
       <link
         slot="head"
         rel="preload"
+        media="(prefers-reduced-motion: no-preference)"
         href="/fonts/noto-serif-tc-600-melting-award.woff2"
         as="font"
         type="font/woff2"
@@ -50,7 +52,18 @@ const Content = renderedEntry?.Content;
   <Navigation client:idle />
 
   {isMeltingTime ? (
-    <MeltingTimeWorkExperience client:load />
+    <main class="work-exhibit">
+      <div class="work-animation">
+        <MeltingTimeWorkExperience client:media="(prefers-reduced-motion: no-preference)" />
+      </div>
+      <article data-work-fallback class="mx-auto max-w-3xl px-6 pb-24 pt-32 md:pt-40">
+        <h1 class="mb-5 text-4xl font-bold tracking-tight md:text-6xl">{entry.data.title}</h1>
+        <p class="mb-6 text-sm text-[#FFD60A]">{entry.data.award}</p>
+        {entry.data.coverImage && <img class="mb-8 aspect-video w-full rounded-xl object-cover" src={entry.data.coverImage} alt="鹽埕的冰劇照" loading="lazy" />}
+        <div class="prose prose-invert max-w-none"><Content /></div>
+      </article>
+      <noscript><style is:inline>.work-exhibit .work-animation { display: none } .work-exhibit [data-work-fallback] { display: block }</style></noscript>
+    </main>
   ) : (
     <>
       {/* Cinematic Hero Section */}
@@ -103,3 +116,12 @@ const Content = renderedEntry?.Content;
 
   {!isMeltingTime && <Footer />}
 </BaseLayout>
+
+<style>
+  [data-work-fallback] { display: none; }
+  .work-exhibit:has(:global([data-work-unavailable])) [data-work-fallback] { display: block; }
+  @media (prefers-reduced-motion: reduce) {
+    .work-animation { display: none; }
+    [data-work-fallback] { display: block; }
+  }
+</style>

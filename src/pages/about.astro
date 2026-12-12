@@ -4,6 +4,12 @@ import { Navigation } from '@/components/layout/Navigation';
 import { Footer } from '@/components/layout/Footer';
 import { CustomCursor } from '@/components/ui/CustomCursor';
 import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
+
+const films = [
+  { id: 'Y8iDLKpGkFo', title: '我花了一整年拍了這部片...', thumbnail: 'hqdefault' },
+  { id: '33BUP8Q1QI8', title: '金門，請回答', thumbnail: 'maxresdefault' },
+  { id: '0Sv7eQJOv24', title: '尋找', thumbnail: 'maxresdefault' },
+];
 ---
 
 <BaseLayout title="關於曾品翰">
@@ -21,7 +27,7 @@ import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
         </div>
       </div>
       <div class="w-full md:flex-1">
-        <p class="text-[10px] uppercase tracking-[0.25em] text-[#555555] mb-6">About</p>
+        <p class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-6">About</p>
         <h1 class="text-[2rem] min-[394px]:max-[430px]:text-[2.3rem] min-[768px]:max-[1024px]:text-[3.25rem] md:text-5xl font-bold tracking-tighter text-white mb-8 md:mb-10 leading-[1.08]">
           曾品翰<span class="block text-base min-[394px]:max-[430px]:text-lg min-[768px]:max-[1024px]:text-[1.15rem] md:text-xl font-light text-[#86868B] tracking-tight mt-2">Pin-Han Tseng — Henry</span>
         </h1>
@@ -33,7 +39,7 @@ import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
 
     <!-- ── Personal Statement ── -->
     <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32 max-w-3xl">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-[#555555] mb-8">Statement</h2>
+      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-8">Statement</h2>
       <div class="space-y-5 md:space-y-6 text-[#A1A1AA] font-light leading-[1.85] text-[15px] min-[768px]:max-[1024px]:text-base md:text-base">
         <p>
           我腦中那顆像 Windows 電腦一樣的風扇又開始狂轉，在 0.8V 低電壓下發出瀕臨極限的哀鳴。
@@ -52,7 +58,7 @@ import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
 
     <!-- ── Education ── -->
     <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-[#555555] mb-10">Education</h2>
+      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Education</h2>
       <div class="space-y-8 md:space-y-10">
         <div class="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-8">
           <div class="md:w-40 flex-shrink-0">
@@ -77,7 +83,7 @@ import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
 
     <!-- ── Awards & Honors ── -->
     <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-[#555555] mb-10">Awards & Honors</h2>
+      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Awards & Honors</h2>
       <div class="space-y-5 md:space-y-6">
         <div class="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-8 pb-6 border-b border-white/[0.05]">
           <div class="md:w-40 flex-shrink-0">
@@ -102,7 +108,7 @@ import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
 
     <!-- ── Research & Engineering ── -->
     <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-[#555555] mb-10">Research & Engineering</h2>
+      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Research & Engineering</h2>
       <div class="space-y-8 md:space-y-10">
         <div class="flex flex-col md:flex-row gap-2 md:gap-8">
           <div class="md:w-40 flex-shrink-0">
@@ -131,7 +137,7 @@ import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
 
     <!-- ── Leadership ── -->
     <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-[#555555] mb-10">Leadership</h2>
+      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Leadership</h2>
       <div class="flex flex-col md:flex-row gap-2 md:gap-8">
         <div class="md:w-40 flex-shrink-0">
           <span class="text-xs text-[#86868B] tracking-wide">Club</span>
@@ -147,7 +153,7 @@ import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
 
     <!-- ── International ── -->
     <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-[#555555] mb-10">International</h2>
+      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">International</h2>
       <div class="max-w-3xl space-y-5 md:space-y-6 text-[#A1A1AA] font-light leading-[1.85] text-[14px] min-[768px]:max-[1024px]:text-[15px] md:text-sm">
         <p>
           2026 年夏天，我將以 Fulbright EMI Waiver Program 學者身分前往加州大學聖地牙哥分校（UCSD）進行暑期研究，踏入新的學術舞台。這趟旅程不只是技術的延伸，也是視野與思維方式的重新校準。
@@ -157,32 +163,35 @@ import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
 
     <!-- ── Visual Narratives / YouTube ── -->
     <section class="mb-20 min-[768px]:max-[1024px]:mb-24 lg:mb-32">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-[#555555] mb-10">Visual Narratives</h2>
+      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Visual Narratives</h2>
       <div class="grid grid-cols-1 min-[768px]:max-[1024px]:grid-cols-2 md:grid-cols-2 gap-5 md:gap-6">
-        <div class="group">
-          <div class="aspect-video bg-white/[0.03] rounded-xl border border-white/[0.06] overflow-hidden relative interactive-node">
-            <iframe class="absolute inset-0 w-full h-full" src="https://www.youtube-nocookie.com/embed/Y8iDLKpGkFo" title="我花了一整年拍了這部片..." style="border: 0;" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe>
-          </div>
-          <p class="text-xs text-[#86868B] mt-3 tracking-wide">我花了一整年拍了這部片...</p>
-        </div>
-        <div class="group">
-          <div class="aspect-video bg-white/[0.03] rounded-xl border border-white/[0.06] overflow-hidden relative interactive-node">
-            <iframe class="absolute inset-0 w-full h-full" src="https://www.youtube-nocookie.com/embed/33BUP8Q1QI8" title="金門，請回答" style="border: 0;" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe>
-          </div>
-          <p class="text-xs text-[#86868B] mt-3 tracking-wide">金門，請回答</p>
-        </div>
-        <div class="group">
-          <div class="aspect-video bg-white/[0.03] rounded-xl border border-white/[0.06] overflow-hidden relative interactive-node">
-            <iframe class="absolute inset-0 w-full h-full" src="https://www.youtube-nocookie.com/embed/0Sv7eQJOv24" title="尋找" style="border: 0;" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe>
-          </div>
-          <p class="text-xs text-[#86868B] mt-3 tracking-wide">尋找</p>
-        </div>
+        {films.map((film) => (
+          <figure>
+            <div class="relative aspect-video overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.03]">
+              <a
+                href={`https://www.youtube.com/watch?v=${film.id}`}
+                data-film={film.id}
+                data-title={film.title}
+                aria-label={`播放《${film.title}》`}
+                class="group absolute inset-0 grid place-items-center focus-visible:outline-offset-[-4px]"
+              >
+                <img class="absolute inset-0 h-full w-full object-cover" src={`https://i.ytimg.com/vi/${film.id}/${film.thumbnail}.jpg`} alt="" width="480" height="270" loading="lazy" decoding="async" />
+                <span aria-hidden="true" class="relative grid h-12 w-16 place-items-center rounded-xl bg-black/80 text-xl text-white group-hover:bg-red-700">▶</span>
+              </a>
+            </div>
+            <figcaption class="mt-3 text-xs tracking-wide text-[#86868B]">
+              <a href={`https://www.youtube.com/watch?v=${film.id}`} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-6 items-center gap-2 hover:text-white">
+                {film.title}<span class="text-subtle">YouTube ↗</span>
+              </a>
+            </figcaption>
+          </figure>
+        ))}
       </div>
     </section>
 
     <!-- ── Contact ── -->
     <section class="mb-10 md:mb-16">
-      <h2 class="text-[10px] uppercase tracking-[0.25em] text-[#555555] mb-10">Contact</h2>
+      <h2 class="text-[10px] uppercase tracking-[0.25em] text-subtle mb-10">Contact</h2>
       <div class="flex flex-col sm:flex-row gap-4 sm:gap-6">
         <a href="mailto:henry930702@gmail.com" class="text-[13px] md:text-sm text-[#A1A1AA] hover:text-white transition-colors tracking-wide interactive-node break-all">
           henry930702@gmail.com
@@ -197,3 +206,22 @@ import { NoiseOverlay } from '@/components/ui/NoiseOverlay';
   
   <Footer />
 </BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLAnchorElement>('a[data-film]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const player = document.createElement('iframe');
+      player.className = 'absolute inset-0 h-full w-full border-0';
+      player.title = link.dataset.title!;
+      player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      player.allowFullscreen = true;
+      player.referrerPolicy = 'strict-origin-when-cross-origin';
+      player.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-presentation', 'allow-popups');
+      player.src = `https://www.youtube-nocookie.com/embed/${link.dataset.film}?autoplay=1`;
+      link.replaceWith(player);
+      player.focus({ preventScroll: true });
+    });
+  });
+</script>

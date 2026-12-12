@@ -428,9 +428,9 @@ export const LiquidStatement: React.FC = () => {
             className="mx-auto flex w-fit max-w-full flex-col items-center gap-y-2.5 overflow-visible text-center min-[768px]:gap-y-3.5"
           >
             <div className="flex flex-nowrap items-baseline justify-center gap-x-[0.6em] whitespace-nowrap overflow-visible">
-              <p data-identity-zh className={IDENTITY_ZH_CLASS}>
+              <h1 data-identity-zh className={IDENTITY_ZH_CLASS}>
                 <span className="whitespace-nowrap">曾品翰</span>
-              </p>
+              </h1>
             </div>
             <p data-identity-en className={IDENTITY_EN_CLASS}>
               <span className="whitespace-nowrap inline-block pr-[0.04em]">TSENG PIN HAN</span>

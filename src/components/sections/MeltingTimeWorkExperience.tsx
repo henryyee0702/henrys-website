@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import {
@@ -293,9 +294,17 @@ function disposeScene(scene: THREE.Object3D | undefined) {
 }
 
 export const MeltingTimeWorkExperience: React.FC = () => {
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [unavailable, setUnavailable] = useState(false);
+  const showStory = useCallback(() => setUnavailable(true), []);
+  if (reducedMotion || unavailable) return <span data-work-unavailable hidden />;
+  return <AnimatedMeltingTime onUnavailable={showStory} />;
+};
+
+const AnimatedMeltingTime: React.FC<{ onUnavailable: () => void }> = ({ onUnavailable }) => {
   const rootRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -311,7 +320,7 @@ export const MeltingTimeWorkExperience: React.FC = () => {
     let isRenderLoopRunning = false;
     let mainSceneCovered = false;
     let needsRender = true;
-    let loaderTimeout = 0;
+    canvasEl.addEventListener('webglcontextlost', onUnavailable);
     let gsapContext: { revert: () => void } | undefined;
 
     let scene: THREE.Scene | undefined;
@@ -1564,22 +1573,12 @@ export const MeltingTimeWorkExperience: React.FC = () => {
           return;
         }
 
-        setLoadState('ready');
-        loaderTimeout = window.setTimeout(() => {
-          if (disposed) {
-            return;
-          }
-
-          createScrollAnimation(gsapModule.gsap, scrollTriggerModule.ScrollTrigger);
-          document.addEventListener('visibilitychange', handleVisibilityChange);
-          startRenderLoop();
-        }, 900);
-      } catch (error) {
-        console.error('[MeltingTimeWorkExperience] bootstrap failed', error);
-
-        if (!disposed) {
-          setLoadState('error');
-        }
+        createScrollAnimation(gsapModule.gsap, scrollTriggerModule.ScrollTrigger);
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        startRenderLoop();
+        setReady(true);
+      } catch {
+        if (!disposed) onUnavailable();
       }
     };
 
@@ -1587,7 +1586,7 @@ export const MeltingTimeWorkExperience: React.FC = () => {
 
     return () => {
       disposed = true;
-      window.clearTimeout(loaderTimeout);
+      canvasEl.removeEventListener('webglcontextlost', onUnavailable);
       window.cancelAnimationFrame(pointerFrameId);
       pendingThermalPointer = undefined;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -1618,7 +1617,7 @@ export const MeltingTimeWorkExperience: React.FC = () => {
       renderer?.dispose();
       renderer?.forceContextLoss();
     };
-  }, []);
+  }, [onUnavailable]);
 
   return (
     <section
@@ -1628,41 +1627,34 @@ export const MeltingTimeWorkExperience: React.FC = () => {
     >
       <div
         className={`melting-time-loader fixed inset-0 z-[120] grid h-screen w-screen place-items-center text-white transition-opacity duration-[820ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          loadState === 'ready' ? 'pointer-events-none opacity-0' : 'opacity-100'
+          ready ? 'pointer-events-none opacity-0' : 'opacity-100'
         }`}
         aria-live="polite"
-        aria-busy={loadState === 'loading'}
+        aria-busy={!ready}
+        aria-hidden={ready}
       >
-        {loadState === 'error' ? (
-          <div className="px-6 text-center">
-            <p className="text-xs uppercase tracking-[0.3em] text-[#ff6b6b]">資源載入失敗</p>
-            <p className="mt-3 text-sm font-light leading-relaxed text-[#86868B]">請檢查網路連線或重新整理頁面。</p>
+        <div className="melting-time-loader__backdrop" aria-hidden="true" />
+        <div className="relative z-[1] grid place-items-center">
+          <div className="melting-time-loader__core" role="status" aria-label="Loading work">
+            <div className="melting-time-loader__square" />
+            <div className="melting-time-loader__square" />
+            <div className="melting-time-loader__square" />
           </div>
-        ) : (
-          <>
-            <div className="melting-time-loader__backdrop" aria-hidden="true" />
-          <div className="relative z-[1] grid place-items-center">
-            <div className="melting-time-loader__core" role="status" aria-label="Loading work">
-              <div className="melting-time-loader__square" />
-              <div className="melting-time-loader__square" />
-              <div className="melting-time-loader__square" />
-            </div>
-          </div>
-          </>
-        )}
+        </div>
       </div>
 
-      <canvas ref={canvasRef} className="fixed inset-0 z-0 block h-screen w-screen bg-[#050505]" />
+      <h1 className="sr-only">鹽埕的冰</h1>
+      <canvas aria-hidden="true" ref={canvasRef} className="fixed inset-0 z-0 block h-screen w-screen bg-[#050505]" />
 
       <div className="melting-time-scroll-track pointer-events-none relative z-[1] h-[950vh]">
         <div className="sticky top-0 h-screen w-screen overflow-hidden">
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <h1 className="melting-time-scroll-text melting-time-text-1 absolute top-[15%] max-w-[calc(100vw-2rem)] whitespace-nowrap text-center text-[clamp(1.42rem,6.1vw,3.5rem)] font-bold tracking-[-0.015em] opacity-100 sm:text-[clamp(2rem,4.5vw,3.5rem)]">
+            <p className="melting-time-scroll-text melting-time-text-1 absolute top-[15%] max-w-[calc(100vw-2rem)] whitespace-nowrap text-center text-[clamp(1.42rem,6.1vw,3.5rem)] font-bold tracking-[-0.015em] opacity-100 sm:text-[clamp(2rem,4.5vw,3.5rem)]">
               自全國 393 部參賽作品中
-            </h1>
-            <h1 className="melting-time-scroll-text melting-time-text-2 absolute left-1/2 top-0 max-w-[calc(100vw-1rem)] whitespace-nowrap text-center text-[clamp(1.72rem,8.6vw,3.5rem)] font-bold tracking-[-0.015em] opacity-0 sm:max-w-[min(90vw,980px)] sm:text-[clamp(2rem,4.5vw,3.5rem)]">
+            </p>
+            <p className="melting-time-scroll-text melting-time-text-2 absolute left-1/2 top-0 max-w-[calc(100vw-1rem)] whitespace-nowrap text-center text-[clamp(1.72rem,8.6vw,3.5rem)] font-bold tracking-[-0.015em] opacity-0 sm:max-w-[min(90vw,980px)] sm:text-[clamp(2rem,4.5vw,3.5rem)]">
               真正脫穎而出...
-            </h1>
+            </p>
           </div>
         </div>
       </div>

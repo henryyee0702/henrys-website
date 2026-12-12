@@ -381,6 +381,8 @@ export const FulbrightGalaxy: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const cameraWrapperRef = useRef<HTMLDivElement>(null);
+  const closeArticleRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const scrollPanelRef = useRef<HTMLDivElement>(null);
   const mobileSecretTargetRef = useRef<HTMLDivElement>(null);
   const pauseBeforeUmbraRef = useRef(false);
@@ -486,7 +488,17 @@ export const FulbrightGalaxy: React.FC = () => {
 
   // Animation loop
   useEffect(() => {
-    if (reducedMotion || umbraActive) return;
+    if (umbraActive) return;
+    if (reducedMotion) {
+      for (const node of EPISODES) {
+        const element = planetRefs.current[node.id]?.root;
+        const angle = angles.current[node.id];
+        const x = node.isSun ? 0 : node.radius * Math.cos(angle);
+        const y = node.isSun ? 0 : node.radius * Math.sin(angle);
+        if (element) element.style.transform = `translate3d(${x}px, ${y}px, 0) rotateX(-75deg)`;
+      }
+      return;
+    }
     let reqId = 0;
     let isLoopRunning = false;
     let lastTime = performance.now();
@@ -662,12 +674,27 @@ export const FulbrightGalaxy: React.FC = () => {
 
   const handleNextArticle = (nextArticle: EpisodeNode) => {
     if (machineState.phase !== 'idle') return;
+    if (reducedMotion) {
+      setMachineState({ phase: 'idle', targetId: null, activeArticle: nextArticle });
+      return;
+    }
     setMachineState({ phase: 'pullback', targetId: nextArticle.id, activeArticle: null });
   };
 
-  const closeArticle = () => {
+  const closeArticle = useCallback(() => {
     setMachineState((prev) => ({ ...prev, activeArticle: null }));
-  };
+    returnFocusRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (!machineState.activeArticle || machineState.phase !== 'idle' || umbraActive) return;
+    closeArticleRef.current?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeArticle();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [machineState.activeArticle, machineState.phase, umbraActive, closeArticle]);
 
   const getUmbraTargetRect = useCallback(() => {
     if (!activeSecretOrbit) return null;
@@ -783,7 +810,7 @@ export const FulbrightGalaxy: React.FC = () => {
       </header>
 
       {/* Solar system */}
-      <main
+      <div
         data-umbra-background
         className="fulbright-world absolute inset-0 flex items-center justify-center ease-[cubic-bezier(0.16,1,0.3,1)]"
         style={{
@@ -791,7 +818,7 @@ export const FulbrightGalaxy: React.FC = () => {
           transform: machineState.activeArticle && machineState.phase === 'idle' && !compactLayout
             ? `translateX(-${panelWidth / 2}px)`
             : 'translateX(0px)',
-          transitionDuration: `${CONFIG.TIMING.DEFAULT_TRANSITION}ms`,
+          transitionDuration: reducedMotion ? '0ms' : `${CONFIG.TIMING.DEFAULT_TRANSITION}ms`,
           transitionProperty: 'transform',
         }}
       >
@@ -837,12 +864,15 @@ export const FulbrightGalaxy: React.FC = () => {
                 lowPower={lowPower}
                 onMouseEnter={setHoveredPlanet}
                 onMouseLeave={() => setHoveredPlanet(null)}
-                onSelect={(n) => setMachineState((prev) => ({ ...prev, activeArticle: n }))}
+                onSelect={(n) => {
+                  returnFocusRef.current = planetRefs.current[n.id]?.root ?? null;
+                  setMachineState((prev) => ({ ...prev, activeArticle: n }));
+                }}
               />
             ))}
           </div>
         </div>
-      </main>
+      </div>
 
       <SecretDividerHandle
         visible={Boolean(machineState.activeArticle) && machineState.phase === 'idle' && !umbraActive}
@@ -890,6 +920,7 @@ export const FulbrightGalaxy: React.FC = () => {
                 </div>
               </div>
               <button
+                ref={closeArticleRef}
                 onClick={closeArticle}
                 className="text-neutral-500 hover:text-white transition-all bg-white/5 hover:bg-white/15 p-3 rounded-full backdrop-blur-md"
                 aria-label="關閉"
@@ -969,7 +1000,7 @@ export const FulbrightGalaxy: React.FC = () => {
       </div>
 
       {/* Controls - Bottom Right */}
-      <div data-umbra-background className="absolute bottom-6 right-6 md:bottom-8 md:right-10 z-20 flex gap-6 text-neutral-500">
+      <div data-umbra-background hidden={reducedMotion} className={`${reducedMotion ? 'hidden' : 'flex'} absolute bottom-6 right-6 md:bottom-8 md:right-10 z-20 gap-6 text-subtle`}>
         <button
           onClick={() => setIsUserPaused(!isUserPaused)}
           className="group hover:text-white transition-colors flex items-center gap-3 text-[9px] tracking-[0.2em] uppercase font-light"

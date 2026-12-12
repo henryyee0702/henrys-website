@@ -129,26 +129,6 @@ export function detectGpuTier(): GpuProfile {
   return cachedProfile;
 }
 
-/**
- * Adapt a Cloudinary image URL to serve an appropriate resolution
- * based on GPU tier. Full tier gets the original; reduced/fallback
- * receive width-limited variants.
- */
-export function adaptCloudinaryUrl(url: string, tier: GpuTier): string {
-  if (tier === 'full') return url;
-  const maxWidth = tier === 'reduced' ? 1280 : 1024;
-  return url.replace(
-    /(\/upload\/)((?:[^/]+\/)*)(?=v\d)/,
-    (_, upload: string, transforms: string) => {
-      const sizeParam = `w_${maxWidth},c_limit`;
-      if (transforms) {
-        return `${upload}${transforms.replace(/\/$/, '')},${sizeParam}/`;
-      }
-      return `${upload}${sizeParam}/`;
-    },
-  );
-}
-
 // ── React hook ──────────────────────────────────────────────────────────
 import { useState, useEffect } from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';

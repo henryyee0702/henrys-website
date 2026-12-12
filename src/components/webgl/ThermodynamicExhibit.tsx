@@ -193,6 +193,7 @@ export const ThermodynamicExhibit: React.FC<ThermodynamicExhibitProps> = ({
           const h = containerRef.current.clientHeight;
           renderer.setSize(w, h);
           material.uniforms.uResolution.value.set(w, h);
+          if (reducedMotion) renderer.render(scene, camera);
         };
         handleResize();
         const container = containerRef.current;
@@ -200,13 +201,14 @@ export const ThermodynamicExhibit: React.FC<ThermodynamicExhibitProps> = ({
         const ro = new ResizeObserver(handleResize);
         ro.observe(container);
 
-        const handleMouseMove = (e: MouseEvent) => {
+        const handlePointer = (e: PointerEvent) => {
           const rect = container.getBoundingClientRect();
           targetMouse.x = (e.clientX - rect.left) / rect.width;
           targetMouse.y = 1.0 - ((e.clientY - rect.top) / rect.height);
           idleTracker.ping();
         };
-        container.addEventListener('mousemove', handleMouseMove, { passive: true });
+        container.addEventListener('pointermove', handlePointer, { passive: true });
+        container.addEventListener('pointerdown', handlePointer, { passive: true });
 
         setIsLoading(false);
 
@@ -218,7 +220,8 @@ export const ThermodynamicExhibit: React.FC<ThermodynamicExhibitProps> = ({
           renderer.render(scene, camera);
           return () => {
             ro.disconnect();
-            container.removeEventListener('mousemove', handleMouseMove);
+            container.removeEventListener('pointermove', handlePointer);
+            container.removeEventListener('pointerdown', handlePointer);
           };
         }
 
@@ -272,7 +275,8 @@ export const ThermodynamicExhibit: React.FC<ThermodynamicExhibitProps> = ({
           observer?.disconnect();
           document.removeEventListener('visibilitychange', handleVisibilityChange);
           ro.disconnect();
-          container.removeEventListener('mousemove', handleMouseMove);
+          container.removeEventListener('pointermove', handlePointer);
+          container.removeEventListener('pointerdown', handlePointer);
         };
       } catch (err) {
         console.error("Renderer Init Error:", err);
@@ -304,7 +308,7 @@ export const ThermodynamicExhibit: React.FC<ThermodynamicExhibitProps> = ({
     <div className="relative w-full h-[80vh] md:h-screen bg-[#050505] overflow-hidden flex items-center justify-center">
       <div 
         ref={containerRef} 
-        className="relative w-full h-full cursor-crosshair group"
+        className="relative w-full h-full cursor-crosshair group [touch-action:pan-y_pinch-zoom]"
       >
         <canvas 
           ref={canvasRef} 
@@ -320,10 +324,7 @@ export const ThermodynamicExhibit: React.FC<ThermodynamicExhibitProps> = ({
               className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#050505]"
             >
               {hasError ? (
-                <div className="text-center text-[#A1A1AA]">
-                  <p className="tracking-[0.1em] text-sm uppercase">無法加載熱力影像</p>
-                  <p className="text-xs text-[#555555] mt-2">請確保您的瀏覽器支援 WebGL 並刷新頁面。</p>
-                </div>
+                <img src={oldImageSrc} alt="" className="h-full w-full object-cover" />
               ) : (
                 <div className="flex flex-col items-center gap-4">
                   <div className="w-10 h-10 rounded-full border border-white/[0.1] border-t-white/[0.8] animate-spin" />
@@ -347,7 +348,7 @@ export const ThermodynamicExhibit: React.FC<ThermodynamicExhibitProps> = ({
                 <Trophy size={12} /> {award}
               </div>
             )}
-            <h3 className="text-5xl md:text-7xl font-bold tracking-tighter text-[#F5F5F7] leading-none mb-6">{title}</h3>
+            <h2 className="text-5xl md:text-7xl font-bold tracking-tighter text-[#F5F5F7] leading-none mb-6">{title}</h2>
             <p className="text-[#A1A1AA] text-lg md:text-xl leading-relaxed font-light max-w-xl">
               {description}
             </p>

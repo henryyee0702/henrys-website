@@ -31,6 +31,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.9",
     "@eslint/js": "^10.0.1",
+    "@tailwindcss/typography": "^0.5.20",
     "@types/react": "^18.2.73",
     "@types/react-dom": "^18.2.23",
     "@types/three": "^0.163.0",

@@ -35,58 +35,60 @@ const { prev: prevPost, next: nextPost } = await getPrevNext(entry, newestFirst 
 <BaseLayout title={entry.data.title} description={entry.data.excerpt} ogImage={entry.data.ogImage ?? entry.data.coverImage} ogType="article" publishDate={entry.data.publishDate} updatedDate={entry.data.updatedDate}>
   <Navigation client:idle />
   
-  <article class={articleClass}>
-    <!-- ── Header ── -->
-    <header class={isMyStory ? 'mb-16 md:mb-20 border-b border-white/[0.05] pb-10 md:pb-14' : 'mb-16 border-b border-white/[0.05] pb-12'}>
-      {entry.data.seriesId && (
-        <a href={seriesHref} class="inline-block text-[10px] tracking-[0.25em] text-[#555555] uppercase mb-5 hover:text-white transition-colors">
-          {seriesLabel}
-        </a>
-      )}
-      <h1 class={isMyStory ? 'text-[2rem] md:text-[2.9rem] font-bold text-white tracking-[-0.04em] leading-[1.08] mb-5 md:mb-6' : 'text-3xl md:text-4xl font-bold text-white tracking-tighter leading-tight mb-5'}>{entry.data.title}</h1>
-      <div class="flex items-center gap-4">
-        {entry.data.publishDate && (
-          <time class={isMyStory ? 'text-[13px] md:text-sm font-light tracking-[0.14em] uppercase text-[#7E8089]' : 'text-sm font-light tracking-wide text-[#86868B]'}>
-            {formatDateLong(entry.data.publishDate)}
-          </time>
+  <main class={articleClass}>
+    <article>
+      <!-- ── Header ── -->
+      <header class={isMyStory ? 'mb-16 md:mb-20 border-b border-white/[0.05] pb-10 md:pb-14' : 'mb-16 border-b border-white/[0.05] pb-12'}>
+        {entry.data.seriesId && (
+          <a href={seriesHref} class="inline-block text-[10px] tracking-[0.25em] text-subtle uppercase mb-5 hover:text-white transition-colors">
+            {seriesLabel}
+          </a>
         )}
+        <h1 class={isMyStory ? 'text-[2rem] md:text-[2.9rem] font-bold text-white tracking-[-0.04em] leading-[1.08] mb-5 md:mb-6' : 'text-3xl md:text-4xl font-bold text-white tracking-tighter leading-tight mb-5'}>{entry.data.title}</h1>
+        <div class="flex items-center gap-4">
+          {entry.data.publishDate && (
+            <time class={isMyStory ? 'text-[13px] md:text-sm font-light tracking-[0.14em] uppercase text-[#7E8089]' : 'text-sm font-light tracking-wide text-[#86868B]'}>
+              {formatDateLong(entry.data.publishDate)}
+            </time>
+          )}
+        </div>
+
+        {entry.data.coverImage && (
+          <div class={isMyStory ? 'mt-8 md:mt-10 overflow-hidden rounded-2xl border border-white/[0.08] aspect-[16/9] shadow-[0_24px_80px_rgba(0,0,0,0.28)]' : 'mt-8 overflow-hidden rounded-xl border border-white/[0.08] aspect-video'}>
+            <img
+              src={entry.data.coverImage}
+              alt={entry.data.title}
+              class="w-full h-full object-cover"
+              loading="eager"
+            />
+          </div>
+        )}
+      </header>
+
+      <!-- ── Body ── -->
+      <div class={bodyClass}>
+        <Content />
       </div>
 
-      {entry.data.coverImage && (
-        <div class={isMyStory ? 'mt-8 md:mt-10 overflow-hidden rounded-2xl border border-white/[0.08] aspect-[16/9] shadow-[0_24px_80px_rgba(0,0,0,0.28)]' : 'mt-8 overflow-hidden rounded-xl border border-white/[0.08] aspect-video'}>
-          <img
-            src={entry.data.coverImage}
-            alt={entry.data.title}
-            class="w-full h-full object-cover"
-            loading="eager"
-          />
-        </div>
+      <!-- ── Prev / Next ── -->
+      {(prevPost || nextPost) && (
+        <nav aria-label="篇章導覽" class={isMyStory ? 'mt-20 md:mt-24 pt-10 md:pt-12 border-t border-white/[0.05] grid grid-cols-2 gap-6' : 'mt-24 pt-12 border-t border-white/[0.05] grid grid-cols-2 gap-6'}>
+          {prevPost ? (
+            <a href={`/writing/${prevPost.id}`} class="group flex flex-col gap-1">
+              <span class="text-[10px] uppercase tracking-[0.25em] text-subtle">← {newestFirst ? 'Newer' : 'Previous'}</span>
+              <span class="text-sm text-[#A1A1AA] group-hover:text-white transition-colors font-medium tracking-tight">{prevPost.data.title}</span>
+            </a>
+          ) : <div />}
+          {nextPost ? (
+            <a href={`/writing/${nextPost.id}`} class="group flex flex-col gap-1 text-right items-end">
+              <span class="text-[10px] uppercase tracking-[0.25em] text-subtle">{newestFirst ? 'Older' : 'Next'} →</span>
+              <span class="text-sm text-[#A1A1AA] group-hover:text-white transition-colors font-medium tracking-tight">{nextPost.data.title}</span>
+            </a>
+          ) : <div />}
+        </nav>
       )}
-    </header>
-
-    <!-- ── Body ── -->
-    <div class={bodyClass}>
-      <Content />
-    </div>
-
-    <!-- ── Prev / Next ── -->
-    {(prevPost || nextPost) && (
-      <nav class={isMyStory ? 'mt-20 md:mt-24 pt-10 md:pt-12 border-t border-white/[0.05] grid grid-cols-2 gap-6' : 'mt-24 pt-12 border-t border-white/[0.05] grid grid-cols-2 gap-6'}>
-        {prevPost ? (
-          <a href={`/writing/${prevPost.id}`} class="group flex flex-col gap-1">
-            <span class="text-[10px] uppercase tracking-[0.25em] text-[#555555]">← {newestFirst ? 'Newer' : 'Previous'}</span>
-            <span class="text-sm text-[#A1A1AA] group-hover:text-white transition-colors font-medium tracking-tight">{prevPost.data.title}</span>
-          </a>
-        ) : <div />}
-        {nextPost ? (
-          <a href={`/writing/${nextPost.id}`} class="group flex flex-col gap-1 text-right items-end">
-            <span class="text-[10px] uppercase tracking-[0.25em] text-[#555555]">{newestFirst ? 'Older' : 'Next'} →</span>
-            <span class="text-sm text-[#A1A1AA] group-hover:text-white transition-colors font-medium tracking-tight">{nextPost.data.title}</span>
-          </a>
-        ) : <div />}
-      </nav>
-    )}
-  </article>
+    </article>
+  </main>
 
   <Footer />
 </BaseLayout>

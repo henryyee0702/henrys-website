@@ -24,93 +24,29 @@
       return;
     }
 
-    const root = document.documentElement;
-    const body = document.body;
-    const revealDelay = 240;
-    const minimumVisibleDuration = 900;
-    const fallbackDuration = 3200;
-    const startedAt = performance.now();
-    let finished = false;
-    let isVisible = false;
-
-    const reveal = () => {
-      if (finished || isVisible) {
-        return;
-      }
-
-      isVisible = true;
-      overlay.dataset.state = 'visible';
-      root.style.overflow = 'hidden';
-      body.style.overflow = 'hidden';
-    };
-
-    const restoreScroll = () => {
-      root.style.overflow = '';
-      body.style.overflow = '';
-    };
-
-    const cleanup = () => {
-      window.removeEventListener('pagehide', onNavigate);
-      document.removeEventListener('astro:before-swap', onNavigate);
-      window.clearTimeout(absoluteMaxId);
-    };
-
+    // Server-rendered pages are usable when parsed. Images and video can finish in place.
+    const reveal = window.setTimeout(() => { overlay.dataset.state = 'visible'; }, 240);
     const finish = () => {
-      if (finished) {
-        return;
-      }
-
-      finished = true;
-      cleanup();
-      if (!isVisible) {
-        overlay.remove();
-        return;
-      }
-
-      const elapsedSinceVisible = performance.now() - startedAt - revealDelay;
-      const remaining = Math.max(0, minimumVisibleDuration - elapsedSinceVisible);
-
-      window.setTimeout(() => {
+      clearTimeout(reveal);
+      clearTimeout(deadline);
+      document.removeEventListener('DOMContentLoaded', finish);
+      window.removeEventListener('pagehide', finish);
+      document.removeEventListener('astro:before-swap', finish);
+      if (overlay.dataset.state === 'visible') {
         overlay.dataset.state = 'ready';
-        restoreScroll();
-        window.setTimeout(() => {
-          overlay.remove();
-        }, 900);
-      }, remaining);
-    };
-
-    // Safety: restore scroll on navigation (MPA or Astro View Transitions)
-    const onNavigate = () => {
-      restoreScroll();
-      if (overlay.parentNode) overlay.remove();
-      finished = true;
-    };
-    window.addEventListener('pagehide', onNavigate);
-    document.addEventListener('astro:before-swap', onNavigate);
-
-    // Absolute max: never leave scroll locked > fallback + minimum + buffer
-    const absoluteMaxId = window.setTimeout(() => {
-      if (!finished) {
-        restoreScroll();
-        if (overlay.parentNode) overlay.remove();
-        finished = true;
+        window.setTimeout(() => overlay.remove(), 900);
+      } else {
+        overlay.remove();
       }
-    }, fallbackDuration + minimumVisibleDuration + 2000);
-
-    const revealId = window.setTimeout(reveal, revealDelay);
-    const fallbackId = window.setTimeout(finish, fallbackDuration);
-    const onLoaded = () => {
-      window.clearTimeout(revealId);
-      window.clearTimeout(fallbackId);
-      finish();
     };
-
-    if (document.readyState === 'complete') {
-      onLoaded();
-      return;
+    const deadline = window.setTimeout(finish, 3200);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', finish, { once: true });
+      window.addEventListener('pagehide', finish, { once: true });
+      document.addEventListener('astro:before-swap', finish, { once: true });
+    } else {
+      finish();
     }
-
-    window.addEventListener('load', onLoaded, { once: true });
   })();
 </script>
 

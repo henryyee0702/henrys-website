@@ -154,7 +154,7 @@ export const Navigation: React.FC = () => {
   }, []);
 
   return (
-    <nav className="fixed top-0 w-full z-50 px-3 max-[393px]:px-3 min-[394px]:max-[430px]:px-4 min-[768px]:max-[1024px]:px-8 md:px-12 py-3.5 min-[768px]:max-[1024px]:py-4 md:py-5 flex justify-between items-center bg-[#050505]/60 backdrop-blur-xl border-b border-white/[0.05] gap-2.5 min-[768px]:max-[1024px]:gap-4 md:gap-6">
+    <nav aria-label="主要導覽" className="fixed top-0 w-full z-50 px-3 max-[393px]:px-3 min-[394px]:max-[430px]:px-4 min-[768px]:max-[1024px]:px-8 md:px-12 py-3.5 min-[768px]:max-[1024px]:py-4 md:py-5 flex justify-between items-center bg-[#050505]/60 backdrop-blur-xl border-b border-white/[0.05] gap-2.5 min-[768px]:max-[1024px]:gap-4 md:gap-6">
       <a href="/" className="interactive-node group flex flex-col leading-none">
         <span className="font-semibold tracking-tight text-[15px] min-[394px]:max-[430px]:text-[16px] min-[768px]:max-[1024px]:text-[18px] md:text-xl text-[#F5F5F7] group-hover:opacity-90 transition-opacity duration-300">曾品翰</span>
         <span className="mt-1 text-[10px] tracking-[0.18em] uppercase text-[#8F9098] group-hover:text-[#C9CAD1] transition-colors duration-300">Pin-Han Tseng</span>

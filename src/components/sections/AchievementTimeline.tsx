@@ -1,13 +1,14 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
+import './AchievementTimeline.css';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { HonorArtifactPreview } from '@/components/webgl/HonorArtifactPreview';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { achievements, type Achievement } from '@/content/achievements';
 
-const ENGLISH_WORD_START_COLOR = 'rgb(114, 119, 128)';
+const ENGLISH_WORD_START_COLOR = 'rgb(154, 158, 168)';
 const ENGLISH_WORD_FINAL_COLOR = 'rgb(245, 245, 247)';
-const ENGLISH_WORD_START_OPACITY = 0.76;
+const ENGLISH_WORD_START_OPACITY = 0.86;
 const ENGLISH_WORD_STAGGER = 0.35;
 const ENGLISH_WORD_DURATION = 0.24;
 const ENGLISH_REVEAL_HOLD_RATIO = 0.16;
@@ -78,7 +79,7 @@ const RollingYearDisplay: React.FC<{ year: number }> = ({ year }) => {
   const yearDigits = formatYear(year).split('');
 
   return (
-    <div aria-label={String(year)} className="flex w-[4.5ch] whitespace-nowrap text-[clamp(4.65rem,14vw,11.2rem)] font-light leading-[0.88] tracking-[-0.075em] text-white tabular-nums" style={{ fontFamily: '"JetBrains Mono", monospace' }}>
+    <div role="img" aria-label={String(year)} className="honor-year flex w-[4.5ch] whitespace-nowrap text-[clamp(4.65rem,14vw,11.2rem)] font-light leading-[0.88] tracking-[-0.075em] text-white tabular-nums" style={{ fontFamily: '"JetBrains Mono", monospace' }}>
       {yearDigits.map((digit, index) => (
         <span key={`${year}-${index}`} aria-hidden="true" className="relative inline-flex h-[0.88em] w-[1.08ch] overflow-hidden">
           <span
@@ -155,11 +156,11 @@ const WordBrokenCopy: React.FC<{
     <p aria-label={ariaLabel} className={className}>
       {lines.lg ? (
         <>
-          <span className="block lg:hidden">{renderLines(lines.base, 'base')}</span>
-          <span className="hidden lg:block">{renderLines(lines.lg, 'lg')}</span>
+          <span data-honor-lines="base" className="block lg:hidden">{renderLines(lines.base, 'base')}</span>
+          <span data-honor-lines="lg" className="hidden lg:block">{renderLines(lines.lg, 'lg')}</span>
         </>
       ) : (
-        <span className="block">{renderLines(lines.base, 'base')}</span>
+        <span data-honor-lines="base" className="block">{renderLines(lines.base, 'base')}</span>
       )}
     </p>
   );
@@ -194,14 +195,16 @@ const StaticArtifactCard: React.FC<{ item: Achievement }> = ({ item }) => {
       <div className="mt-3 max-w-[min(100%,26rem)]">
         <HonorCopyBlock
           item={item}
-          headingTag="h4"
+          headingTag="h3"
           headingClassName="text-[1.55rem] font-semibold leading-[0.98] tracking-[-0.05em] text-white md:text-[2rem]"
           englishClassName="text-[0.78rem] font-medium uppercase leading-[1.5] tracking-[0.16em] text-[#727881] md:text-[0.82rem]"
         />
       </div>
 
       <div className="mt-5 overflow-hidden rounded-[1.2rem] border border-white/[0.06] bg-[#090909] p-4 md:p-6">
-        <img src={item.artifact.frontTextureUrl} alt={item.artifact.staticImageAlt} className="aspect-[16/10] w-full object-contain" loading="lazy" />
+        <a href={item.artifact.frontTextureUrl} target="_blank" rel="noopener" aria-label={`放大檢視${item.titleZh}原圖（另開視窗）`} className="block cursor-zoom-in">
+          <img src={item.artifact.frontTextureUrl} alt={item.artifact.staticImageAlt} className="aspect-[16/10] w-full object-contain" loading="lazy" />
+        </a>
       </div>
     </div>
   );
@@ -214,9 +217,11 @@ export const AchievementTimeline: React.FC = () => {
   const sectionGlowRef = useRef<HTMLDivElement>(null);
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
   const activeIndexRef = useRef(0);
+  const navigationTarget = useRef<number | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const coarsePointer = useMediaQuery('(pointer: coarse)');
+  const isLargeViewport = useMediaQuery('(min-width: 1024px)');
   const activeItem = achievements[activeIndex];
 
   const setActiveAchievement = (index: number) => {
@@ -236,15 +241,38 @@ export const AchievementTimeline: React.FC = () => {
       const steps = stepRefs.current.filter(Boolean) as HTMLDivElement[];
       if (!steps.length) return;
 
+      const selectStep = (index: number) => {
+        if (navigationTarget.current !== null && navigationTarget.current !== index) return;
+        navigationTarget.current = null;
+        setActiveAchievement(index);
+      };
+      const finishNavigation = () => {
+        if (navigationTarget.current === null) return;
+        navigationTarget.current = null;
+        const center = window.innerHeight / 2;
+        setActiveAchievement(steps.findIndex((step) => {
+          const rect = step.getBoundingClientRect();
+          return rect.top <= center && rect.bottom > center;
+        }));
+      };
       steps.forEach((step, index) => {
         ScrollTrigger.create({
           trigger: step,
           start: 'top center',
           end: 'bottom center',
-          onEnter: () => setActiveAchievement(index),
-          onEnterBack: () => setActiveAchievement(index),
+          onEnter: () => selectStep(index),
+          onEnterBack: () => selectStep(index),
         });
       });
+      ScrollTrigger.addEventListener('scrollEnd', finishNavigation);
+      window.addEventListener('wheel', finishNavigation, { passive: true });
+      window.addEventListener('touchmove', finishNavigation, { passive: true });
+      return () => {
+        navigationTarget.current = null;
+        ScrollTrigger.removeEventListener('scrollEnd', finishNavigation);
+        window.removeEventListener('wheel', finishNavigation);
+        window.removeEventListener('touchmove', finishNavigation);
+      };
     }, sectionRef);
 
     return () => ctx.revert();
@@ -263,10 +291,8 @@ export const AchievementTimeline: React.FC = () => {
 
     if (!copy || !artifactShell || !sectionGlow || !activeStep) return;
 
-    const englishWords = Array.from(copy.querySelectorAll<HTMLElement>('[data-honor-english-word]')).filter(
-      (word) => window.getComputedStyle(word).display !== 'none',
-    );
-    const isLargeViewport = window.matchMedia('(min-width: 1024px)').matches;
+    const layout = isLargeViewport && activeItem.titleEnLines.lg ? 'lg' : 'base';
+    const englishWords = Array.from(copy.querySelectorAll<HTMLElement>(`[data-honor-lines="${layout}"] [data-honor-english-word]`));
     const referenceWordCount = countEnglishWordsForViewport(achievements[2].titleEnLines, isLargeViewport);
     const actualTimelineDuration = Math.max(0, (englishWords.length - 1) * ENGLISH_WORD_STAGGER) + ENGLISH_WORD_DURATION;
     const referenceTimelineDuration = Math.max(0, (referenceWordCount - 1) * ENGLISH_WORD_STAGGER) + ENGLISH_WORD_DURATION;
@@ -349,12 +375,13 @@ export const AchievementTimeline: React.FC = () => {
       englishRevealTimeline.kill();
       timeline.kill();
     };
-  }, [activeIndex, reducedMotion]);
+  }, [activeIndex, activeItem, reducedMotion, isLargeViewport]);
 
   const goToSlide = (index: number) => {
     const target = stepRefs.current[index];
     if (!target) return;
 
+    navigationTarget.current = index;
     setActiveAchievement(index);
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -386,9 +413,9 @@ export const AchievementTimeline: React.FC = () => {
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[22svh] bg-[linear-gradient(180deg,rgba(5,5,5,0)_0%,rgba(5,5,5,0.88)_45%,rgba(5,5,5,1)_100%)]" />
         ) : null}
 
-        <div className="relative z-10 mx-auto flex h-full w-full max-w-[1480px] flex-col gap-5 px-5 py-6 min-[768px]:gap-6 min-[768px]:px-8 min-[768px]:py-8 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,4.7fr)_minmax(0,5.3fr)] min-[1180px]:items-start min-[1180px]:gap-10 min-[1180px]:px-12 min-[1180px]:py-10 xl:px-14 xl:py-12">
-          <div className="flex shrink-0 flex-col justify-start pt-[4.85rem] min-[768px]:pt-[5.5rem] min-[1180px]:pt-[3.5rem] xl:pt-[4rem]">
-            <div ref={copyRef} className="space-y-6 min-[768px]:space-y-7">
+        <div className="honor-stage relative z-10 mx-auto flex h-full w-full max-w-[1480px] flex-col gap-5 px-5 py-6 min-[768px]:gap-6 min-[768px]:px-8 min-[768px]:py-8 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,4.7fr)_minmax(0,5.3fr)] min-[1180px]:items-start min-[1180px]:gap-10 min-[1180px]:px-12 min-[1180px]:py-10 xl:px-14 xl:py-12">
+          <div className="honor-copy-column flex shrink-0 flex-col justify-start pt-[4.85rem] min-[768px]:pt-[5.5rem] min-[1180px]:pt-[3.5rem] xl:pt-[4rem]">
+            <div ref={copyRef} className="honor-copy space-y-6 min-[768px]:space-y-7">
               <RollingYearDisplay year={activeItem.year} />
               <div className="max-w-[min(100%,41rem)] min-[1180px]:max-w-[min(100%,39rem)]">
                 <HonorCopyBlock
@@ -401,24 +428,24 @@ export const AchievementTimeline: React.FC = () => {
             </div>
           </div>
 
-          <div className="relative min-h-0 flex-1 overflow-hidden min-[1180px]:flex-none min-[1180px]:overflow-visible min-[1180px]:pl-4">
+          <div className="honor-view-column relative min-h-0 flex-1 overflow-hidden min-[1180px]:flex-none min-[1180px]:overflow-visible min-[1180px]:pl-4">
             <div
               ref={artifactShellRef}
-              className="relative h-full min-h-[12rem] w-full sm:min-h-[14rem] min-[1180px]:ml-auto min-[1180px]:h-[min(72svh,48rem)] min-[1180px]:max-w-[44rem] min-[1180px]:min-h-[30rem] min-[1180px]:self-center"
+              className="honor-shell relative h-full min-h-[12rem] w-full sm:min-h-[14rem] min-[1180px]:ml-auto min-[1180px]:h-[min(72svh,48rem)] min-[1180px]:max-w-[44rem] min-[1180px]:min-h-[30rem] min-[1180px]:self-center"
             >
               <HonorArtifactPreview artifact={activeItem.artifact} />
             </div>
           </div>
         </div>
 
-        <nav className="absolute bottom-6 left-4 right-4 z-30 flex items-center gap-3 md:bottom-auto md:left-auto md:right-10 md:top-1/2 md:-translate-y-1/2 md:flex-col md:gap-4">
+        <nav aria-label="獎項年份" className="honor-navigation absolute bottom-6 left-4 right-4 z-30 flex items-center gap-3 md:bottom-auto md:left-auto md:right-10 md:top-1/2 md:-translate-y-1/2 md:flex-col md:gap-4">
           <div className="flex items-center gap-2.5 md:flex-col md:gap-3">
             {achievements.map((item, index) => (
               <button
                 key={`${item.year}-${index}`}
                 type="button"
                 onClick={() => goToSlide(index)}
-                className={`group flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] transition-colors duration-300 ${activeIndex === index ? 'text-white' : 'text-[#5F6169] hover:text-white'}`}
+                className={`group flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] transition-colors duration-300 ${activeIndex === index ? 'text-white' : 'text-subtle hover:text-white'}`}
                 aria-label={`Go to honor ${item.year}: ${item.titleZh}`}
                 aria-pressed={activeIndex === index}
               >

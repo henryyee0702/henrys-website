@@ -87,3 +87,8 @@
   transform: translate3d(-14px, 0, 0) scaleX(0.985);
   transform-origin: 0 50%;
 }
+
+.fulbright-world [data-planet-node]:focus-visible [data-planet-body] {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}

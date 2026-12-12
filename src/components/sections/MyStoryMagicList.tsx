@@ -222,12 +222,12 @@ export const MyStoryMagicList: React.FC<MyStoryMagicListProps> = ({ items, varia
                   <div className="flex items-center gap-2 text-xs text-[#6C6E76] tracking-wide tabular-nums font-medium">
                     <span className="text-[11px] uppercase tracking-[0.16em] text-[#9699A1]">{item.dayLabel}</span>
                   </div>
-                  <time className="text-xs text-[#5C5E67] tracking-wide tabular-nums">{item.dateLabel}</time>
+                  <time className="text-xs text-subtle tracking-wide tabular-nums">{item.dateLabel}</time>
                   <div className="min-w-0">
                     <div className="flex items-start justify-between gap-4">
-                      <h4 className="text-base md:text-[1.06rem] font-medium text-[#E7E8EC] group-hover:text-white group-focus:text-white transition-colors tracking-tight leading-snug">
+                      <h3 className="text-base md:text-[1.06rem] font-medium text-[#E7E8EC] group-hover:text-white group-focus:text-white transition-colors tracking-tight leading-snug">
                         {item.title}
-                      </h4>
+                      </h3>
                       <ArrowUpRight size={14} className={`mt-1 shrink-0 transition-all duration-300 ${isVisuallyActive ? 'text-white translate-x-0.5' : 'text-[#676972]'}`} />
                     </div>
                     {item.excerpt && (

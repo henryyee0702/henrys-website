@@ -1,0 +1,55 @@
+/* Reserve a touch target below the viewer on narrow screens. */
+@media (max-width: 767px), (orientation: portrait) and (max-width: 1179px) {
+  #honors .honor-stage {
+    padding-bottom: calc(3.25rem + env(safe-area-inset-bottom));
+  }
+
+  #honors .honor-navigation {
+    inset: auto auto env(safe-area-inset-bottom) max(1.25rem, env(safe-area-inset-left));
+    transform: none;
+  }
+
+  #honors .honor-navigation > div { flex-direction: row; }
+
+  .honor-navigation button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 767px) and (max-height: 740px) {
+  #honors .honor-copy-column { padding-top: 3.6rem; }
+  #honors .honor-year { font-size: clamp(3rem, 9svh, 4.5rem); }
+  #honors .honor-copy > * + * { margin-top: 0.65rem; }
+  #honors .honor-copy h3 { font-size: clamp(1.55rem, 6.8vw, 2.1rem); }
+  #honors .honor-copy p { margin-top: 0.5rem; line-height: 1.3; }
+  #honors .honor-shell { min-height: 0; }
+}
+
+/* Keep the entire interactive viewer inside the sticky section on short or tablet landscapes. */
+@media (orientation: landscape) and (max-height: 600px),
+       (orientation: landscape) and (min-width: 768px) and (max-width: 1179px) {
+  #honors .honor-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    gap: clamp(0.75rem, 3vw, 2rem);
+    padding: clamp(4.9rem, 16svh, 6rem) max(1.25rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+  }
+
+  #honors .honor-copy-column { min-width: 0; padding: 0 0 2.5rem; }
+  #honors .honor-year { font-size: clamp(2rem, 12svh, 6rem); }
+  #honors .honor-copy > * + * { margin-top: clamp(0.35rem, 1.75svh, 1rem); }
+  #honors .honor-copy h3 { font-size: clamp(1.25rem, min(3.65vw, 7svh), 2.6rem); }
+  #honors .honor-copy p { margin-top: 0.45rem; font-size: clamp(0.62rem, 1.35vw, 0.82rem); line-height: 1.3; }
+  #honors .honor-view-column { min-height: 0; padding: 0; }
+  #honors .honor-shell { min-height: 0; height: 100%; }
+  #honors .honor-navigation {
+    inset: auto auto env(safe-area-inset-bottom) max(1.25rem, env(safe-area-inset-left));
+    transform: none;
+  }
+
+  #honors .honor-navigation > div { flex-direction: row; }
+  #honors .honor-navigation button { min-width: 44px; min-height: 44px; }
+}
