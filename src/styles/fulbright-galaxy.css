@@ -2,6 +2,14 @@
   transform-style: preserve-3d;
 }
 
+#fulbright-galaxy:not([data-orbit-ready]) :is(.fulbright-world, [data-orbit-controls]) {
+  visibility: hidden;
+}
+@media (scripting: none) {
+  #fulbright-galaxy { height: auto; min-height: 13rem; }
+  #fulbright-galaxy > header { position: relative; inset: auto; padding: 3rem 1.5rem; }
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 4px;
 }

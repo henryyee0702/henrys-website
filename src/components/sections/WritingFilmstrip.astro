@@ -1,13 +1,10 @@
 ---
 import { formatDateShort, type WritingEntry } from '@/lib/content';
+import { photoSrcset } from '@/lib/cloudinary';
 interface Props { entries: WritingEntry[] }
 const { entries } = Astro.props;
 const illustrated = entries.filter(entry => entry.data.coverImage);
 const padded = (n: number) => String(n).padStart(2,'0');
-function versions(url: string) {
-  if (!url.startsWith('https://res.cloudinary.com/') || !url.includes('/f_auto,q_auto/')) return undefined;
-  return [480,960,1440].map(w => url.replace('/f_auto,q_auto/',`/f_auto,q_auto:best,c_limit,w_${w}/`) + ` ${w}w`).join(',');
-}
 ---
 {illustrated.length > 0 && (
   <section class="contact-sheet" data-filmstrip aria-label="以封面選讀文章 · Browse stories by cover">
@@ -17,7 +14,7 @@ function versions(url: string) {
           style={`--story-photo:story-${post.id}`}>
           <span class="film-gate">
             <span class="film-image">
-              <img src={post.data.coverImage} srcset={versions(post.data.coverImage!)} sizes="(max-width: 760px) 80vw, (max-width: 1150px) 52vw, 650px"
+              <img src={post.data.coverImage} srcset={photoSrcset(post.data.coverImage!)} sizes="(max-width: 760px) 80vw, (max-width: 1150px) 52vw, 650px"
                 loading={index === 0 ? 'eager' : 'lazy'} decoding="async" alt="" width="960" height="640" />
             </span>
           </span>

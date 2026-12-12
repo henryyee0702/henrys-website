@@ -412,6 +412,10 @@ export const FulbrightGalaxy: React.FC = () => {
   const cameraOffset = useRef({ x: 0, y: 0 });
 
   useIsomorphicLayoutEffect(() => {
+    sectionRef.current?.setAttribute('data-orbit-ready', '');
+  }, []);
+
+  useIsomorphicLayoutEffect(() => {
     stateRefs.current = {
       phase: machineState.phase,
       targetId: machineState.targetId,
@@ -803,9 +807,12 @@ export const FulbrightGalaxy: React.FC = () => {
       )}
 
       {/* Header */}
-      <header className="absolute left-6 top-[9.25rem] z-20 pointer-events-none md:left-10 md:top-8">
+      <header hidden={Boolean(machineState.activeArticle) || umbraActive} className="absolute left-6 top-[9.25rem] z-20 md:left-10 md:top-8">
         <h2 className="text-xl md:text-2xl font-light tracking-[0.3em] text-white/90 drop-shadow-lg">
-          FULBRIGHT<span className="text-white/40">DIARY</span>
+          <a href="/series/fulbright-diary/" className="inline-flex min-h-11 items-center hover:text-white">
+            FULBRIGHT <span className="text-white/60">DIARY</span><span aria-hidden="true" className="ml-2 text-sm text-[#d2b68b]">↗</span>
+            <span className="sr-only"> · 閱讀富爾布萊特日記</span>
+          </a>
         </h2>
       </header>
 
@@ -1000,10 +1007,10 @@ export const FulbrightGalaxy: React.FC = () => {
       </div>
 
       {/* Controls - Bottom Right */}
-      <div data-umbra-background hidden={reducedMotion} className={`${reducedMotion ? 'hidden' : 'flex'} absolute bottom-6 right-6 md:bottom-8 md:right-10 z-20 gap-6 text-subtle`}>
+      <div data-umbra-background data-orbit-controls hidden={reducedMotion} className={`${reducedMotion ? 'hidden' : 'flex'} absolute bottom-6 right-6 md:bottom-8 md:right-10 z-20 gap-6 text-subtle`}>
         <button
-          onClick={() => setIsUserPaused(!isUserPaused)}
-          className="group hover:text-white transition-colors flex items-center gap-3 text-[9px] tracking-[0.2em] uppercase font-light"
+          onClick={() => setIsUserPaused((paused) => !paused)}
+          className="group min-h-11 hover:text-white transition-colors flex items-center gap-3 text-[9px] tracking-[0.2em] uppercase font-light"
           style={{ fontFamily: '"JetBrains Mono", monospace' }}
         >
           <span className="p-2 md:p-2.5 rounded-full border border-white/10 group-hover:border-white/30 transition-colors">
