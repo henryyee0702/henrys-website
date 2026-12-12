@@ -51,6 +51,15 @@ async function verifyBooklet(page) {
 async function verifyAtlas(page) {
   await page.goto(new URL('/about/', host).href, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-reel] .atlas-stage[data-ready]').waitFor();
+  const play = page.locator('[data-tour]');
+  assert.equal(await page.locator('[data-opening]').count(), 1);
+  assert.equal(await page.locator('.atlas-marker:visible,.atlas-index:visible,.atlas-identity:visible,.site-navigation:visible,.atlas-time:visible,.atlas-gesture:visible').count(), 0);
+  const globe = await page.locator('.atlas-canvas').boundingBox();
+  assert.ok(globe && globe.x >= -1 && globe.y >= -1 && Math.abs(globe.width - globe.height) <= 1);
+  await play.click();
+  await page.locator('[data-tour][data-state="playing"]').waitFor();
+  await play.click();
+  await page.locator('[data-entering]').waitFor({ state: 'detached' });
   assert.equal(await page.locator('.atlas-marker:visible').count(), 4);
   const screenTop = (await page.locator('.atlas-stage').boundingBox()).y;
   // Sample in both directions and verify that the captions, playhead and

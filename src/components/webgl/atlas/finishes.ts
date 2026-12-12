@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { filmInlay, inlayShader } from './film-tiles';
+
 export function cityFinishes() {
   const descent = { value: 1 };
   // The camera pass, shadow pass and mirrored pass share the same slots.
@@ -29,16 +31,16 @@ export function cityFinishes() {
   const resolution = { value: 1 };
   const pulse = { value: 0 };
   const foundation = { value: 1 };
-  const gilding = { value: 0 };
+  const film = filmInlay();
   const metal = new THREE.MeshStandardMaterial();
   metal.onBeforeCompile = shader => {
     shader.uniforms.descent = descent;
     shader.uniforms.pulse = pulse;
     shader.uniforms.foundation = foundation;
-    shader.uniforms.gilding = gilding;
+    Object.assign(shader.uniforms, film.uniforms);
     const attributes = `
       varying vec3 vSite;
-      varying float vDrop, vLandmark;
+      varying float vDrop;
       varying vec4 vFinish;
       varying vec2 vCells, vPanel;
     `;
@@ -51,7 +53,6 @@ export function cityFinishes() {
       #include <begin_vertex>
       vSite = (raised * vec4(position, 1.)).xyz;
       vDrop = remaining();
-      vLandmark = step(.0001, rise.x);
       vFinish = finish;
       vCells = panes * step(abs(normal.y), .8);
       vPanel = uv;
@@ -60,7 +61,8 @@ export function cityFinishes() {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
       #include <common>
       ${attributes}
-      uniform float pulse, foundation, gilding;
+      uniform float pulse, foundation;
+      ${inlayShader}
       float noiseAt(vec2 p) {
         vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
         p3 += dot(p3, p3.yzx + 33.33);
@@ -115,29 +117,22 @@ export function cityFinishes() {
       float grain = noiseAt(floor(vSite.xz * 860.) + floor(vSite.y * 630.));
       outgoingLight *= 1. + (grain - .5) * .14 * roughnessFactor;
       outgoingLight *= mix(.72, 1., smoothstep(0., .14, vSite.y));
-      // Windows in the tiny twelve-o'clock relief can be misread as QR
-      // finders. Let the building catch a continuous gold reflection.
-      if (gilding * vLandmark > 0.) {
-        float highlight = dot(outgoingLight, vec3(.21,.72,.07));
-        float sheenWeight = highlight / (highlight + .26);
-        vec3 foil = mix(vec3(.54,.325,.12),vec3(.97,.55,.21),sheenWeight);
-        outgoingLight = mix(outgoingLight, foil, gilding);
-      }
+      outgoingLight = inlay(outgoingLight, vSite);
       #include <opaque_fragment>
     `);
   };
   const glow = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { descent, resolution },
+    uniforms: { descent, resolution, filmAngle: film.uniforms.filmAngle },
     vertexShader: `
       ${lift}
-      uniform float resolution;
+      uniform float resolution, filmAngle;
       attribute float radius;
       varying float activeLight;
       void main() {
         vec3 lamp = position;
         lamp.y -= remaining();
-        activeLight = smoothstep(.001, .003, lamp.y);
+        activeLight = smoothstep(.001, .003, lamp.y) * (1. - smoothstep(.59, .98, filmAngle));
         vec4 eye = modelViewMatrix * vec4(lamp, 1.);
         gl_Position = projectionMatrix * eye;
         gl_PointSize = clamp(radius * 10. * projectionMatrix[1][1] * resolution / -eye.z, 1., 124.);
@@ -152,15 +147,15 @@ export function cityFinishes() {
       }
     `,
   });
-  return { metal, glow, depth, descent, resolution, pulse, foundation, gilding };
+  return { metal, glow, depth, descent, resolution, pulse, foundation, film };
 }
 
-export function reflectionSurface(foundation: THREE.IUniform<number>) {
+export function reflectionSurface({ foundation, film }: ReturnType<typeof cityFinishes>) {
   const buffer = new THREE.WebGLRenderTarget(640, 640, { depthBuffer: true, generateMipmaps: false });
   const view = new THREE.Matrix4();
   const time = { value: 0 };
   const material = new THREE.ShaderMaterial({
-    uniforms: { reflection: { value: buffer.texture }, reflectedView: { value: view }, time, foundation },
+    uniforms: { reflection: { value: buffer.texture }, reflectedView: { value: view }, time, foundation, ...film.uniforms },
     vertexShader: `
       uniform mat4 reflectedView;
       varying vec4 projected;
@@ -174,6 +169,7 @@ export function reflectionSurface(foundation: THREE.IUniform<number>) {
     fragmentShader: `
       uniform sampler2D reflection;
       uniform float time, foundation;
+      ${inlayShader}
       varying vec4 projected;
       varying vec2 p;
       void main() {
@@ -186,7 +182,7 @@ export function reflectionSurface(foundation: THREE.IUniform<number>) {
         vec3 mirrored = texture2D(reflection, uv + offset).rgb;
         vec3 water = vec3(.005, .016, .027) + vec3(.016, .031, .051) * (.51 + .33 * ripple);
         water += vec3(.098, .067, .033) * smoothstep(1.23, 1.77, ripple);
-        gl_FragColor = vec4(water + .55 * mirrored, 1.);
+        gl_FragColor = vec4(inlay(water + .55 * mirrored, vec3(p.x, .005, p.y)), 1.);
         #include <colorspace_fragment>
       }
     `,

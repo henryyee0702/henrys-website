@@ -26,11 +26,12 @@ import '@/styles/atlas-films.css';
         </button>
       </div>
       <div class="film-projection">
-        <button class="film-dial" data-film-screen aria-label="回到地標 · Back to landmark" type="button" data-film-close>
+        <button class="film-dial" data-film-screen aria-label="拖曳旋轉，點一下俯視 · Drag to orbit or tap for QR" type="button">
           <img class="film-print" alt="" width="520" height="520" data-film-print />
         </button>
         <div class="film-legend">
-          <span>掃碼觀看 <small lang="en">Scan to watch</small></span>
+          <span class="film-hint">往下拖曳 · 輕點俯視 <small lang="en">Drag down · Tap for QR</small></span>
+          <span class="film-scan">掃碼觀看 <small lang="en">Scan to watch</small></span>
           <a data-film-save download={`pin-han-${id}.svg`} aria-label="下載 QR Code · Download QR code">
             <svg width="17" height="17" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
               <path d="M10 2v11m-4-4 4 4 4-4M3 12v5h14v-5"/>

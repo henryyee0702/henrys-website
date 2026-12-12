@@ -21,7 +21,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   <link slot="head" rel="preload" as="image" href={overview} imagesrcset={globeStills} imagesizes="100vw" fetchpriority="high" />
   <Navigation client:idle pathname={Astro.url.pathname} />
   <CustomCursor client:media="(pointer: fine) and (hover: hover) and (min-width: 1024px)" />
-  <main class="atlas" data-atlas>
+  <main class="atlas" data-atlas data-opening>
     <div class="atlas-reel">
     <section id="atlas-overview" class="atlas-gallery" aria-label="互動世界地圖 · Interactive world atlas">
       <div class="atlas-panel">
@@ -52,7 +52,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
           ))}
         </div>
         <div hidden class="atlas-transport" data-transport>
-          <button type="button" class="atlas-tour" data-tour>
+          <button type="button" class="atlas-tour" data-tour aria-label="播放旅程 · Play tour">
             <i aria-hidden="true">
               <svg viewBox="0 0 52 52" fill="none" stroke="currentColor">
                 <circle class="atlas-dial" cx="26" cy="26" r="24.5" />
@@ -174,6 +174,22 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   const filmOpen = atlas.querySelector<HTMLButtonElement>('[data-film-open]')!;
   const films = filmRoom(atlas, () => viewer, () => scroll?.cancel());
   filmOpen.addEventListener('click', () => { if (selected) films.open(selected); });
+  function enter(animate = true) {
+    if (!atlas.hasAttribute('data-opening')) return;
+    const before = stage.getBoundingClientRect();
+    atlas.removeAttribute('data-opening');
+    tourButton.removeAttribute('aria-label');
+    if (!animate || reduced.matches) return;
+    // The live globe moves into the chapter layout without a second canvas.
+    const after = stage.getBoundingClientRect();
+    const x = before.left + before.width / 2 - after.left - after.width / 2;
+    const y = before.top + before.height / 2 - after.top - after.height / 2;
+    const ratio = Math.min(before.width, before.height) / Math.min(after.width, after.height);
+    stage.animate([{ transform: `translate(${x}px,${y}px) scale(${ratio})` }, { transform: 'none' }],
+      { duration: 760, easing: 'cubic-bezier(.36,0,.18,1)' });
+    atlas.dataset.entering = '';
+    window.setTimeout(() => atlas.removeAttribute('data-entering'), 920);
+  }
   function unpin() {
     scroll?.dispose();
     scroll = undefined;
@@ -195,6 +211,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
     if (reading) window.scrollBy({top:notes.getBoundingClientRect().top - top, behavior:'instant'});
     scroll = mountScroll(atlas, (f, time) => {
       if (films.visible) return;
+      if (f > 0) enter();
       if (f === 0) show(undefined, true);
       else viewer?.seek(f, time);
     }, syncAddress);
@@ -297,6 +314,7 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   tourButton.addEventListener('click', () => {
     scroll?.cancel();
     if (reduced.matches || staticMode) {
+      enter();
       const current = selected ? atlasItinerary.indexOf(selected.id) : -1;
       navigate(atlasItinerary[current + 1]);
     } else if (!stage.hasAttribute('data-ready')) {
@@ -305,12 +323,15 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
       tourZh.textContent = queued ? '載入場景' : '播放旅程';
       tourEn.textContent = queued ? 'Loading' : 'Play tour';
     } else {
-      viewer?.toggleTour();
+      const opening = atlas.hasAttribute('data-opening');
+      enter();
+      viewer?.toggleTour(opening);
       frameGallery();
     }
   });
   function readLink() {
     films.hide(true);
+    if (location.hash) enter(false);
     if (location.hash === '#resume') return;
     show(location.hash.replace(/^#place-/,''), true);
     if (scroll) scroll.align(fraction);
@@ -348,6 +369,11 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   window.addEventListener('touchmove', yieldToReader, {passive:true});
   window.addEventListener('keydown', event => {
     if (films.visible) return;
+    if (atlas.hasAttribute('data-opening') && (event.key === ' ' || event.key === 'Enter') && event.target !== tourButton) {
+      event.preventDefault();
+      tourButton.click();
+      return;
+    }
     if (!event.defaultPrevented && event.target !== playhead &&
         ['PageDown', 'PageUp', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) yieldToReader();
     // WebKit leaves focus on the document after tapping a playback button.
@@ -363,6 +389,10 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
   // move the playhead back to the start of the globe.
   for (const story of atlas.querySelectorAll('[data-story]')) story.removeAttribute('id');
   readLink();
+  // Static and reduced-motion views have no scroll timeline.
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 1 && (staticMode || reduced.matches)) enter(false);
+  }, { passive: true });
   atlas.dataset.enhanced = '';
   // Reserve the pinned distance before the texture downloads. A visitor can
   // scroll to a later chapter while WebGL is still warming up.
@@ -398,6 +428,8 @@ const globeStills = `${smallOverview} 1200w, ${overview} 1800w`;
         availability,
         select: place => navigate(place.id),
         film: films.open,
+        inlay: films.inlay,
+        launch: () => tourButton.click(),
         rotated: () => { reset.hidden = false; },
         takeControl: () => scroll?.cancel(),
         cue,

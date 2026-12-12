@@ -506,3 +506,55 @@ body:has(.atlas[data-reel]) .site-navigation { background-color:rgb(5 5 5 / .94)
     .atlas-story-links a { min-height:36px; }
   }
 }
+
+/* Only a deliberately entered model takes over vertical touch movement.
+   During the tour a swipe through the stage still moves the timeline. */
+.atlas-stage[data-turntable] { touch-action:pinch-zoom; }
+.atlas-stage[data-turntable] .atlas-canvas { -webkit-touch-callout:none; }
+
+@media not (scripting: none) {
+  body:has(.atlas[data-opening]) :is(.site-navigation,footer),
+  .atlas[data-opening] :is(.atlas-panel,.atlas-index,.atlas-notes,.atlas-marker,.atlas-static-point,
+    .atlas-gesture,.atlas-scroll-cue,.atlas-leaders,.atlas-reset,.atlas-tour > span) {
+    visibility:hidden;
+  }
+  .atlas[data-opening] .atlas-gallery {
+    height:calc(100svh - var(--inset));
+  }
+  .atlas[data-opening] .atlas-gallery::before {
+    background:radial-gradient(ellipse at center,#55779916,transparent 66%); mask-image:none;
+  }
+  .atlas[data-opening] .atlas-stage {
+    --reserve:clamp(72px,12svh,126px);
+    --sphere:min(100vw,100dvh - var(--reserve));
+    position:fixed; inset:0 0 var(--reserve); margin:auto;
+    width:var(--sphere); height:var(--sphere); max-width:none;
+    grid-area:auto; z-index:1;
+  }
+  .atlas[data-opening] .atlas-tour {
+    visibility:visible; position:fixed; z-index:3; left:50%; transform:translateX(-50%);
+    bottom:max(env(safe-area-inset-bottom),clamp(12px,4.4svh,56px));
+    padding:0; gap:0; border-radius:50%;
+  }
+  .atlas[data-opening] .atlas-tour > span { display:none; }
+  .atlas[data-opening] .atlas-tour i {
+    width:clamp(48px,7.5svh,76px);
+    box-shadow:0 0 45px #edaa4320, inset 0 0 18px #f8db9c13;
+  }
+  .atlas[data-opening] .atlas-tour[aria-busy] .atlas-dial {
+    stroke-dasharray:.24 .76; stroke-opacity:1;
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:has(.atlas[data-entering]) .site-navigation,
+  .atlas[data-entering] :is(.atlas-identity,.atlas-story,.atlas-index,.atlas-contact,.atlas-transport,
+    .atlas-marker span,.atlas-marker small,.atlas-gesture,.atlas-scroll-cue,.atlas-leaders) {
+    animation:atlas-titles .55s .25s ease both;
+  }
+  .atlas[data-opening] .atlas-tour[aria-busy] svg { animation:atlas-wait .9s linear infinite; }
+}
+/* The travelling canvas can cross the compact mobile transport. Keep
+   the pause button and chapter controls reachable throughout the move. */
+.atlas[data-entering] :is(.atlas-transport,.atlas-index) { position:relative; z-index:3; }
+@keyframes atlas-titles { from { opacity:0; } to { opacity:1; } }
+@keyframes atlas-wait { to { transform:rotate(360deg); } }

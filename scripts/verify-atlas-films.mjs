@@ -41,7 +41,11 @@ try {
   }
 
   const page = await browser.newPage({
-    ...profiles[mode], reducedMotion: motion === 'reduce' ? 'reduce' : 'no-preference',
+    ...profiles[mode],
+    // Cover both 2x and 3x on the same phone. Finder reflections can
+    // affect decoding differently when modules land on whole pixels.
+    ...(mode === 'mobile' && motion === 'reduce' ? { deviceScaleFactor: 2 } : {}),
+    reducedMotion: motion === 'reduce' ? 'reduce' : 'no-preference',
   });
   const errors = [];
   page.setDefaultTimeout(14000);
@@ -63,12 +67,38 @@ try {
     }
     assert.equal(await page.locator('.atlas-index [aria-current="location"]').getAttribute('data-place'), id);
     const position = await page.locator('[data-playhead]').inputValue();
-    if (motion !== 'fallback' && ['taiwan', 'san-diego'].includes(id)) await tap(page.locator('.atlas-stage'));
+    const orbit = motion !== 'fallback' && ['taiwan', 'san-diego'].includes(id);
+    if (orbit) await tap(page.locator('.atlas-stage'));
     else await tap(page.locator('[data-film-open]'));
     await room.waitFor();
     const dial = room.locator('[data-film-screen]');
     if (motion === 'fallback') await room.locator('[data-film-print]').evaluate(img => img.decode());
-    else await room.locator('[data-scannable]').waitFor();
+    else {
+      if (orbit) {
+        // Turning a building is a continuous gesture. A click switches
+        // viewpoints but must never be synthesized by a drag release.
+        await dial.locator('canvas').waitFor();
+        assert.equal(await dial.getAttribute('data-scannable'), null);
+        const box = await dial.boundingBox();
+        const x = box.x + box.width * .5, y = box.y + box.height * .23;
+        if (engine === 'chrome' && mode !== 'desktop') {
+          const touch = await page.context().newCDPSession(page);
+          const send = (type, n) => touch.send('Input.dispatchTouchEvent', {
+            type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + box.height * n / 24 }],
+          });
+          await send('touchStart', 0);
+          for (let i = 1; i <= 12; i++) await send('touchMove', i);
+          await send('touchEnd', 12);
+          await touch.detach();
+        } else if (mode === 'desktop') {
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x + .06 * box.width, y + .5 * box.height, { steps: 14 });
+          await page.mouse.up();
+        } else await tap(dial);
+      } else await tap(dial);
+      await room.locator('[data-scannable]').waitFor();
+    }
     assert.equal(await decode(await dial.screenshot()), expected, id + ' QR');
     const cover = room.locator('[data-film-play]');
     assert.equal(await cover.getAttribute('href'), expected);
@@ -81,7 +111,14 @@ try {
     await popup.waitForURL(expected);
     await popup.close();
     if (id === 'taiwan') await page.keyboard.press('Escape');
-    else await tap(room.locator(id === 'maryland' ? '.film-dial' : '.film-back'));
+    else {
+      if (id === 'maryland' && motion !== 'fallback') {
+        await tap(dial);
+        await room.locator('[data-scannable]').waitFor({ state:'detached' });
+        assert.ok(await room.isVisible());
+      }
+      await tap(room.locator('.film-back'));
+    }
     await room.waitFor({ state: 'hidden' });
     assert.equal(await page.locator('[data-playhead]').inputValue(), position);
     assert.equal(await page.locator('.atlas-stage canvas').count(), firstCanvas.length);

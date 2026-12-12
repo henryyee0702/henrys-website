@@ -17,11 +17,13 @@ export function filmRoom(atlas: HTMLElement, viewer: () => Viewer | undefined, t
   const frame = room.querySelector<HTMLElement>('[data-composition]')!;
   const opener = atlas.querySelector<HTMLButtonElement>('[data-film-open]')!;
   let url = '', opened = 0;
+  function inlay(place: AtlasPlace) {
+    const template = atlas.querySelector<HTMLTemplateElement>(`[data-film="${place.id}"]`)!;
+    return { template, grid: template.dataset.grid!, ink: template.dataset.ink! };
+  }
   function open(place: AtlasPlace) {
     if (room.open) return;
-    const template = atlas.querySelector<HTMLTemplateElement>(`[data-film="${place.id}"]`)!;
-    const { grid, ink } = template.dataset;
-    if (!grid || !ink) return;
+    const { template, grid, ink } = inlay(place);
     takeControl();
     frame.replaceChildren(template.content.cloneNode(true));
     room.dataset.city = place.id;
@@ -32,7 +34,8 @@ export function filmRoom(atlas: HTMLElement, viewer: () => Viewer | undefined, t
     opened = performance.now();
     room.showModal();
     room.scrollTop = 0;
-    viewer()?.showFilm(place, screen, grid, ink);
+    viewer()?.showFilm(place, screen);
+    if (!screen.querySelector('canvas')) screen.setAttribute('aria-label', '關閉 · Close');
   }
   function hide(immediate = false) {
     if (!room.open) return;
@@ -58,10 +61,12 @@ export function filmRoom(atlas: HTMLElement, viewer: () => Viewer | undefined, t
       return;
     }
     if (!(event.target instanceof Element)) return;
+    const dial = event.target.closest('[data-film-screen]');
+    if (dial && !dial.querySelector('canvas')) { hide(); return; }
     const control = event.target.closest('[data-film-close]');
     if (!control && event.target !== room) return;
     hide();
-  });
+  }, true);
   window.addEventListener('pagehide', () => hide(true));
-  return { open, hide, get visible() { return room.open; } };
+  return { open, hide, inlay, get visible() { return room.open; } };
 }

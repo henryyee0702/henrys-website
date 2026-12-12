@@ -5,7 +5,8 @@ import { kaohsiung, shanghai } from './waterfront';
 import { maryland, sanDiego } from './campus';
 import { cityFinishes, reflectionSurface } from './finishes';
 import { constellation, survey } from './constellation';
-import { filmTiles } from './film-tiles';
+
+const focal = 5.35;
 
 type Place = AtlasPlace['id'];
 const builders = { taiwan: kaohsiung, maryland, 'san-diego': sanDiego, shanghai };
@@ -44,10 +45,11 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
   const reflectedCamera = camera.clone();
   const materials = cityFinishes();
   const dial = makeDial().build(materials.metal, materials.glow);
-  const water = reflectionSurface(materials.foundation);
+  const water = reflectionSurface(materials);
   const exhibits = new Map<Place, THREE.Group>();
   const starlight = constellation();
   const outlines = new Map<Place, THREE.Points>();
+  const profiles = new Map<Place, Float32Array>();
   const hemi = new THREE.HemisphereLight(0xd8e8ff, 0x9b754f, 1.25);
   const key = new THREE.DirectionalLight(0xffefd2, 2.68);
   key.position.set(-2.1, 3.1, 2.2);
@@ -66,17 +68,6 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
   mount.add(dial, key, key.target, water.plane);
   const size = new THREE.Vector2();
   let current: Place | undefined;
-  let film: ReturnType<typeof filmTiles> | undefined;
-  function setFilm(id: Place, grid: string, ink: string) {
-    prepare(id);
-    film?.dispose();
-    film = filmTiles(outlines.get(id)!, grid, ink);
-    mount.add(film.group);
-  }
-  function clearFilm() {
-    film?.dispose();
-    film = undefined;
-  }
 
   function prepare(id: Place) {
     if (exhibits.has(id)) return;
@@ -85,10 +76,40 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     const city = m.build(materials.metal, materials.glow, materials.depth);
     const outline = survey(city, starlight);
     outlines.set(id, outline);
+    // Store the widest radius at each height once. This envelope covers
+    // every yaw, so a tall off-axis spire never makes the camera hunt.
+    const profile = new Float32Array(48);
+    const points = outline.geometry.getAttribute('position');
+    for (let i = 0; i < points.count; i++) {
+      const band = Math.min(profile.length - 1, Math.floor(points.getY(i) * 30));
+      profile[band] = Math.max(profile[band], Math.hypot(points.getX(i), points.getZ(i)));
+    }
+    profiles.set(id, profile);
     city.add(outline);
     city.visible = false;
     exhibits.set(id, city);
     mount.add(city);
+  }
+
+  function frameCity(id: Place, pitch: number, scale: number, center: number) {
+    prepare(id);
+    const profile = profiles.get(id)!;
+    const sin = Math.sin(pitch), cos = Math.cos(pitch);
+    const project = (y: number, z: number) =>
+      (y * cos - z * sin) * scale / (1 - (y * sin + z * cos) * scale / focal);
+    // Bound the perspective silhouette, including the underside of the rim.
+    const top = () => {
+      let high = project(0, -.97);
+      for (let i = 0; i < profile.length; i++) {
+        const r = profile[i];
+        if (r) high = Math.max(high, project((i + 1) / 30, r), project((i + 1) / 30, -r));
+      }
+      return high;
+    };
+    const vertical = top() - project(-.117, .97);
+    if (vertical > 2.04) scale *= 2.04 / vertical;
+    center = THREE.MathUtils.clamp(center, -1.034 - project(-.117, .97), 1.034 - top());
+    return { scale, center };
   }
 
   function fitMirror() {
@@ -137,21 +158,7 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     const previous = materials.descent.value;
     if (previous !== descent && Math.min(previous, descent) < .95) key.shadow.needsUpdate = true;
     materials.descent.value = descent;
-    // Carry the real skyline up to twelve o'clock. Its base clears the
-    // raised edge of the plate, outside the four-module scanning margin.
-    const city = exhibits.get(id)!;
-    const crown = smoothstep(exposure, .12, .74);
-    const cityScale = 1 - .828 * crown;
-    if (city.scale.x !== cityScale) {
-      key.shadow.needsUpdate = true;
-      city.scale.setScalar(cityScale);
-      city.position.set(0, crown * .15 + Math.sin(Math.PI * crown) * .13, -.691 * crown);
-      // Retain the chapter's three-quarter view. A straight-on library
-      // colonnade can resemble an extra QR finder at phone resolutions.
-      city.rotation.set(-1.405 * crown, framing[id].yaw * crown, 0);
-    }
-    materials.gilding.value = smoothstep(exposure, .62, .94);
-    film?.update(exposure);
+    materials.film.uniforms.filmAngle.value = exposure;
     dial.scale.y = .04 + .96 * smoothstep(descent, .235, .608);
     mount.rotation.y = yaw;
     renderer.getDrawingBufferSize(size);
@@ -159,12 +166,12 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     outlines.get(id)!.visible = phase > .045 && phase < .97;
     starlight.uniforms.phase.value = phase;
     starlight.uniforms.resolution.value = size.y;
-    materials.resolution.value = size.y * cityScale;
+    materials.resolution.value = size.y;
     materials.foundation.value = foundation;
     materials.pulse.value = THREE.MathUtils.euclideanModulo(time * .71, 1.46) - .15;
     const half = globeCamera.top;
-    const focal = 5.35;
     const distance = focal / scale;
+    materials.film.uniforms.filmDistance.value = distance;
     camera.position.set(0, Math.sin(pitch) * distance, Math.cos(pitch) * distance);
     camera.lookAt(0, 0, 0);
     camera.aspect = globeCamera.right / half;
@@ -206,8 +213,8 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
 
   return {
     prepare,
-    setFilm,
-    clearFilm,
+    frameCity,
+    setFilm: materials.film.select,
     prime,
     draw,
     releaseTargets() {
@@ -218,7 +225,7 @@ export function createMiniature(renderer: THREE.WebGLRenderer) {
     },
     restore() { key.shadow.needsUpdate = true; },
     dispose() {
-      clearFilm();
+      materials.film.dispose();
       mount.traverse(o => {
         if (o instanceof THREE.InstancedMesh) o.dispose();
         if (o instanceof THREE.Mesh || o instanceof THREE.Points) o.geometry.dispose();
