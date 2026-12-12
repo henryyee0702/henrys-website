@@ -259,8 +259,11 @@ export const AchievementTimeline: React.FC = () => {
       const steps = stepRefs.current.filter(Boolean) as HTMLDivElement[];
       if (!steps.length) return;
 
+      let width = window.innerWidth;
+      let restoring = 0;
+      let reading: { index: number; fraction: number } | undefined;
       const selectStep = (index: number) => {
-        if (navigationTarget.current !== null) return;
+        if (restoring || width !== window.innerWidth || navigationTarget.current !== null) return;
         setActiveAchievement(index);
       };
       const centeredStep = () => {
@@ -270,9 +273,6 @@ export const AchievementTimeline: React.FC = () => {
           return rect.top <= center && rect.bottom > center;
         });
       };
-      const finishNavigation = () => {
-        if (navigationTarget.current !== null && navigationTarget.current === centeredStep()) navigationTarget.current = null;
-      };
       const interruptNavigation = () => {
         if (navigationTarget.current === null) return;
         navigationTarget.current = null;
@@ -281,22 +281,58 @@ export const AchievementTimeline: React.FC = () => {
       const interruptOnKey = (event: KeyboardEvent) => {
         if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) interruptNavigation();
       };
-      steps.forEach((step, index) => {
-        ScrollTrigger.create({
-          trigger: step,
-          start: 'top center',
-          end: 'bottom center',
-          onEnter: () => selectStep(index),
-          onEnterBack: () => selectStep(index),
+      const triggers = steps.map((step, index) => ScrollTrigger.create({
+        trigger: step,
+        start: 'top center',
+        end: 'bottom center',
+        onEnter: () => selectStep(index),
+        onEnterBack: () => selectStep(index),
+      }));
+
+      // A rotation changes every svh step above the current one. Keep the
+      // point under the viewport centre, using cached bounds while scrolling.
+      const remember = () => {
+        if (restoring || width !== window.innerWidth) return;
+        const y = window.scrollY;
+        const index = triggers.findIndex(({ start, end }) => y >= start && y < end);
+        const trigger = triggers[index];
+        reading = trigger ? { index, fraction: (y - trigger.start) / (trigger.end - trigger.start) } : undefined;
+        if (index === navigationTarget.current) navigationTarget.current = null;
+      };
+      const resize = () => {
+        if (width === window.innerWidth) return;
+        width = window.innerWidth;
+        if (!reading) return;
+        const { index, fraction } = reading;
+        const target = navigationTarget.current ?? index;
+        const align = () => {
+          const rect = steps[target].getBoundingClientRect();
+          const delta = rect.top + (target === index ? rect.height * fraction - window.innerHeight / 2 : 0);
+          if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
+        };
+        cancelAnimationFrame(restoring);
+        restoring = requestAnimationFrame(() => {
+          align();
+          ScrollTrigger.refresh();
+          restoring = 0;
+          remember();
         });
-      });
-      window.addEventListener('scroll', finishNavigation, { passive: true });
+        setActiveAchievement(target);
+        align();
+      };
+      remember();
+      ScrollTrigger.addEventListener('refresh', remember);
+      window.addEventListener('scroll', remember, { passive: true });
+      window.addEventListener('resize', resize, true);
       window.addEventListener('wheel', interruptNavigation, { passive: true });
       window.addEventListener('touchmove', interruptNavigation, { passive: true });
       window.addEventListener('keydown', interruptOnKey);
       return () => {
         navigationTarget.current = null;
-        window.removeEventListener('scroll', finishNavigation);
+        cancelAnimationFrame(restoring);
+        ScrollTrigger.removeEventListener('refresh', remember);
+        window.removeEventListener('scroll', remember);
+        window.removeEventListener('resize', resize, true);
         window.removeEventListener('wheel', interruptNavigation);
         window.removeEventListener('touchmove', interruptNavigation);
         window.removeEventListener('keydown', interruptOnKey);

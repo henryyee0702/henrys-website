@@ -1,4 +1,4 @@
-/* global document, performance, URL */
+/* global document, performance, URL, window */
 // Run against a built site with GPU acceleration available, for example
 // node scripts/verify-portfolio.mjs http://localhost:4321 mobile webkit
 import assert from 'node:assert/strict';
@@ -65,9 +65,29 @@ async function verifyAtlas(page) {
   await page.locator('.atlas-index [data-place="shanghai"]').click();
   const link = page.locator('[data-story="shanghai"] a[href*="honor-2026-shanghai"]');
   await link.click();
-  await page.locator('.honor-shell [data-unfolding]').waitFor();
-  await page.locator('.honor-shell [data-unfolding]').waitFor({ state: 'detached' });
+  const turning = page.locator('.honor-shell [data-unfolding]');
+  await turning.waitFor();
+  const screen = page.viewportSize();
+  if (mode !== 'desktop') {
+    // Rotate during the turn, after the initial closed-cover hold.
+    await page.waitForTimeout(480);
+    assert.equal(await turning.count(), 1);
+    await page.setViewportSize({ width: screen.height, height: screen.width });
+  }
+  await turning.waitFor({ state: 'detached' });
   await page.locator('.honor-shell [aria-label*="上海"][tabindex="0"]').waitFor();
+  if (mode !== 'desktop') {
+    const checkPosition = () => page.waitForFunction(() => {
+      const rect = document.querySelector('.honor-shell canvas')?.getBoundingClientRect();
+      const anchor = document.getElementById('honor-2026-shanghai');
+      return rect && rect.top >= 0 && rect.bottom <= window.innerHeight + 1
+        && Math.abs(anchor.getBoundingClientRect().top) <= 3;
+    });
+    await checkPosition();
+    await page.setViewportSize(screen);
+    await checkPosition();
+    assert.equal(await turning.count(), 0);
+  }
 }
 
 try {
